@@ -214,6 +214,7 @@ function renderClubes() {
   }
 
   renderHeroTiles();
+  renderPortadaViva();
 
   if (lista.length === 0) {
     vacio.style.display = "block";
@@ -250,6 +251,49 @@ function renderClubes() {
     });
     grid.appendChild(card);
   });
+}
+
+// Portada "noche": píldora del hero, cifras y cinta con nombres (solo datos reales)
+const ICONO_ESTRELLA = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 0l1.8 5.2L14 7l-5.2 1.8L7 14l-1.8-5.2L0 7l5.2-1.8z" fill="currentColor"/></svg>';
+let cintaFirma = "";
+function renderPortadaViva() {
+  const total = clubes.length;
+  const areas = new Set(clubes.map((c) => c.categoria).filter(Boolean)).size;
+  const abiertos = clubes.filter((c) => !c.inscripcionesCerradas).length;
+
+  const pulso = document.getElementById("hero-pulso");
+  if (pulso) {
+    pulso.hidden = total === 0;
+    document.getElementById("hero-pulso-texto").textContent =
+      `${total} ${total === 1 ? "club activo" : "clubes activos"}`;
+  }
+
+  const cifras = document.getElementById("cifras");
+  if (cifras) {
+    cifras.hidden = total === 0;
+    document.getElementById("cifra-clubes").textContent = total;
+    document.getElementById("cifra-clubes-texto").textContent = total === 1 ? "club activo" : "clubes activos";
+    document.getElementById("cifra-areas").textContent = areas;
+    document.getElementById("cifra-areas-texto").textContent = areas === 1 ? "área" : "áreas distintas";
+    document.getElementById("cifra-abiertos").textContent = abiertos;
+    document.getElementById("cifra-abiertos-texto").textContent =
+      abiertos === 1 ? "club con inscripciones abiertas" : "con inscripciones abiertas";
+  }
+
+  const cinta = document.getElementById("cinta");
+  const pista = document.getElementById("cinta-pista");
+  if (!cinta || !pista) return;
+  const nombres = clubes.map((c) => c.nombre).filter(Boolean);
+  const firma = nombres.join("|");
+  if (firma === cintaFirma) return;
+  cintaFirma = firma;
+  cinta.hidden = nombres.length === 0;
+  if (!nombres.length) { pista.innerHTML = ""; return; }
+  // repetir hasta tener suficientes nombres para cubrir pantallas anchas, y duplicar para el loop
+  let tramo = [...nombres];
+  while (tramo.length < 10) tramo = tramo.concat(nombres);
+  const html = tramo.map((n) => `<span class="cinta__item">${esc(n)}${ICONO_ESTRELLA}</span>`).join("");
+  pista.innerHTML = html + html;
 }
 
 // Tarjetas apiladas del hero: clubes reales, de áreas distintas

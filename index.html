@@ -6,10 +6,11 @@
 <title>Red de Clubes</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="tema-noche.css" />
 </head>
-<body>
+<body class="tema-noche">
 
   <!-- NAV -->
   <header class="nav">
@@ -25,7 +26,8 @@
   <section class="hero" id="hero">
     <div class="hero__inner">
       <div class="hero__panel">
-        <h1 class="hero__title">Tu universidad tiene más de un camino.</h1>
+        <p class="hero__pulso" id="hero-pulso" hidden><span class="hero__pulso-punto" aria-hidden="true"></span><span id="hero-pulso-texto"></span></p>
+        <h1 class="hero__title">Tu universidad tiene más de un <em>camino.</em></h1>
         <p class="hero__subtitle">
           Descubre los clubes de la Finis, súmate al que te haga sentido y encuentra a tu gente desde el primer semestre.
         </p>
@@ -39,10 +41,27 @@
     </div>
   </section>
 
+  <!-- CINTA EN MOVIMIENTO con los nombres de los clubes (la llena script.js) -->
+  <div class="cinta-marco">
+    <div class="cinta" id="cinta" aria-hidden="true" hidden>
+      <div class="cinta__pista" id="cinta-pista"></div>
+    </div>
+  </div>
+
+  <!-- CIFRAS (datos reales, las llena script.js) -->
+  <section class="cifras" id="cifras" aria-label="La red en números" hidden>
+    <div class="cifra"><span class="cifra__numero" id="cifra-clubes">0</span><span class="cifra__texto" id="cifra-clubes-texto">clubes activos</span></div>
+    <div class="cifra"><span class="cifra__numero" id="cifra-areas">0</span><span class="cifra__texto" id="cifra-areas-texto">áreas distintas</span></div>
+    <div class="cifra cifra--azul"><span class="cifra__numero" id="cifra-abiertos">0</span><span class="cifra__texto" id="cifra-abiertos-texto">con inscripciones abiertas</span></div>
+  </section>
+
   <!-- LISTADO DE CLUBES -->
   <section class="clubes" id="clubes">
     <div class="section__head">
-      <h2>Clubes activos</h2>
+      <div>
+        <p class="etiqueta-seccion">Directorio</p>
+        <h2>Clubes activos</h2>
+      </div>
       <p class="section__meta" id="clubes-count"></p>
     </div>
 
@@ -137,6 +156,7 @@
   <!-- LLAMADO A CREAR UN CLUB -->
   <section id="crear-club">
     <div class="cta-oscura__inner">
+      <p class="etiqueta-seccion">Crea tu club</p>
       <h2>¿Tienes una idea de club?</h2>
       <p>
         Si quieres armar tu propio club dentro de la red, cuéntanos de qué se trata y te contactamos para conversarlo.

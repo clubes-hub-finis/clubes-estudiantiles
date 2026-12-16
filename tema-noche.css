@@ -1,0 +1,291 @@
+/* ============================================================
+   tema-noche.css — portada pública en base negra con acentos cian
+   Se carga SOLO en index.html, después de style.css.
+   Todo va bajo body.tema-noche, así el panel admin y el panel
+   del encargado (que también usan style.css) no cambian.
+   Los modales y formularios siguen blancos a propósito.
+   ============================================================ */
+
+body.tema-noche {
+  --noche-fondo: #0d0f10;
+  --noche-superficie: #16191b;
+  --noche-borde: rgba(255, 255, 255, 0.1);
+  --noche-texto: #ffffff;
+  --noche-texto-dim: rgba(255, 255, 255, 0.7);
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  background: var(--noche-fondo);
+  color: var(--noche-texto);
+}
+
+/* —— etiqueta chica sobre los títulos (DIRECTORIO, CREA TU CLUB) —— */
+.tema-noche .etiqueta-seccion {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-cian);
+}
+
+/* ============================================================
+   NAV — el botón "Crear un club" pasa a cian lleno
+   ============================================================ */
+.tema-noche .nav__links a.nav__cta {
+  background: var(--brand-cian);
+  border-color: var(--brand-cian);
+  color: var(--brand-cian-ink);
+  font-weight: 600;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tema-noche .nav__links a.nav__cta:hover { background: #1ab9f7; border-color: #1ab9f7; color: var(--brand-cian-ink); }
+}
+
+.tema-noche .nav__links a { white-space: nowrap; }
+@media (max-width: 420px) {
+  .tema-noche .nav__brand { font-size: 1.05rem; }
+  .tema-noche .nav__links a[href="#clubes"] { display: none; } /* el hero ya tiene "Ver los clubes" */
+  .tema-noche .nav__links a.nav__cta { padding: 7px 12px; }
+}
+
+/* ============================================================
+   HERO — oscuro por defecto (con foto de portada sigue igual)
+   ============================================================ */
+.tema-noche .hero {
+  background-color: var(--noche-fondo);
+  border-bottom: 0;
+  padding-bottom: 110px;
+}
+.tema-noche .hero__title { color: var(--noche-texto); }
+.tema-noche .hero__title em { font-style: italic; color: var(--brand-cian); }
+.tema-noche .hero__subtitle { color: var(--noche-texto-dim); }
+.tema-noche .btn--ghost-oscuro { color: #fff; border-color: rgba(255, 255, 255, 0.32); }
+@media (hover: hover) and (pointer: fine) {
+  .tema-noche .btn--ghost-oscuro:hover { border-color: #fff; }
+}
+
+/* píldora con punto que late: "12 clubes activos" */
+.tema-noche .hero__pulso {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 22px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+.tema-noche .hero__pulso[hidden] { display: none; }
+.tema-noche .hero__pulso-punto {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--brand-cian);
+  animation: noche-pulso 1.8s ease-in-out infinite;
+}
+
+/* tarjetas del hero: superficie oscura y flotando */
+.tema-noche .hero__tiles::before {
+  background: rgba(0, 173, 239, 0.12);
+  border: 1px solid rgba(0, 173, 239, 0.25);
+}
+.tema-noche .hero__tiles::after {
+  content: "";
+  position: absolute;
+  right: 2%; top: 0;
+  width: 120px; height: 120px;
+  border-radius: 50%;
+  background: rgba(19, 87, 243, 0.35);
+}
+.tema-noche .hero-tile {
+  color: var(--noche-texto);
+  background: var(--noche-superficie);
+  box-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--noche-borde);
+  animation:
+    tile-in 700ms var(--ease-out) var(--d) backwards,
+    noche-flota 6s ease-in-out calc(var(--d) + 700ms) infinite;
+}
+.tema-noche .hero-tile:nth-child(2) { animation-delay: var(--d), calc(var(--d) - 1500ms); }
+.tema-noche .hero-tile:nth-child(3) { animation-delay: var(--d), calc(var(--d) - 3000ms); }
+.tema-noche .hero-tile__cat { color: rgba(255, 255, 255, 0.6); }
+@media (hover: hover) and (pointer: fine) {
+  .tema-noche .hero-tile:hover { box-shadow: 0 36px 70px -24px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 173, 239, 0.55); }
+}
+
+/* ============================================================
+   CINTA en movimiento con los nombres de los clubes
+   ============================================================ */
+/* el marco recorta la cinta inclinada para que no haya scroll lateral */
+.tema-noche .cinta-marco {
+  position: relative;
+  z-index: 2;
+  margin-top: -40px;
+  padding: 14px 0;
+  overflow: hidden;
+}
+.tema-noche .cinta {
+  margin: 0 -20px;
+  padding: 16px 0;
+  overflow: hidden;
+  background: var(--brand-cian);
+  color: var(--brand-cian-ink);
+  transform: rotate(-1.2deg);
+}
+.tema-noche .cinta[hidden] { display: none; }
+.tema-noche .cinta__pista {
+  display: flex;
+  width: max-content;
+  animation: noche-cinta 40s linear infinite;
+}
+.tema-noche .cinta__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 26px;
+  padding-right: 26px;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.8rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.tema-noche .cinta__item svg { flex-shrink: 0; }
+
+/* ============================================================
+   CIFRAS — tres números reales de la red
+   ============================================================ */
+.tema-noche .cifras {
+  max-width: calc(var(--maxw) + 64px); /* mismo ancho útil que la grilla de clubes */
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  padding-top: 88px;
+  padding-bottom: 8px;
+}
+.tema-noche .cifras[hidden] { display: none; }
+.tema-noche .cifra {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 26px 28px;
+  border-radius: var(--radius);
+  background: var(--noche-superficie);
+  border: 1px solid var(--noche-borde);
+}
+.tema-noche .cifra__numero {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 3.4rem;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.tema-noche .cifra:first-child .cifra__numero { color: var(--brand-cian); }
+.tema-noche .cifra__texto { color: var(--noche-texto-dim); }
+.tema-noche .cifra--azul { background: var(--sec-azul); border-color: var(--sec-azul); }
+.tema-noche .cifra--azul .cifra__texto { color: rgba(255, 255, 255, 0.88); }
+
+/* ============================================================
+   CLUBES — fondo negro, tarjetas en superficie oscura
+   ============================================================ */
+.tema-noche .clubes { background: var(--noche-fondo); }
+.tema-noche .section__head h2 { color: var(--noche-texto); }
+.tema-noche .section__meta { color: rgba(255, 255, 255, 0.6); }
+
+.tema-noche .filtro-chip {
+  min-height: 40px;
+  background: var(--noche-superficie);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.78);
+}
+.tema-noche .filtro-chip__punto { background: var(--cat-color, #fff); }
+@media (hover: hover) and (pointer: fine) {
+  .tema-noche .filtro-chip:hover { border-color: rgba(255, 255, 255, 0.4); color: #fff; }
+}
+.tema-noche .filtro-chip.activo {
+  background: var(--brand-cian);
+  border-color: var(--brand-cian);
+  color: var(--brand-cian-ink);
+}
+.tema-noche .filtro-chip.activo .filtro-chip__punto { background: var(--brand-cian-ink); }
+
+.tema-noche .clubes__vacio { color: rgba(255, 255, 255, 0.6); }
+
+.tema-noche .club-card {
+  background: var(--noche-superficie);
+  border-color: var(--noche-borde);
+  box-shadow: none;
+  transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out), border-color 200ms ease;
+}
+.tema-noche .club-card__categoria { background: rgba(13, 15, 16, 0.82); color: #fff; }
+.tema-noche .club-card__nombre { color: var(--noche-texto); }
+.tema-noche .club-card__descripcion { color: rgba(255, 255, 255, 0.66); }
+.tema-noche .club-card__cta { color: var(--noche-texto); border-top-color: var(--noche-borde); }
+.tema-noche .club-card__flecha { background: rgba(255, 255, 255, 0.08); }
+@media (hover: hover) and (pointer: fine) {
+  .tema-noche .club-card:hover {
+    border-color: rgba(0, 173, 239, 0.55);
+    box-shadow: 0 26px 50px -24px color-mix(in srgb, var(--cat-color) 55%, rgba(0, 0, 0, 0.8));
+  }
+  .tema-noche .club-card:hover .club-card__flecha { background: var(--brand-cian); color: var(--brand-cian-ink); }
+}
+.tema-noche .club-card:focus-visible { outline-color: var(--brand-cian); }
+
+/* ============================================================
+   CREAR CLUB — respiro en blanco antes del pie negro
+   ============================================================ */
+.tema-noche #crear-club {
+  background: #fff;
+  background-image: none;
+  color: var(--brand-negro);
+}
+.tema-noche .cta-oscura__inner { max-width: var(--maxw); text-align: left; }
+.tema-noche #crear-club .etiqueta-seccion { color: var(--accent-ink); }
+.tema-noche .cta-oscura__inner h2 {
+  color: var(--brand-negro);
+  font-size: clamp(2.2rem, 4.4vw, 3.5rem);
+  max-width: 18ch;
+}
+.tema-noche .cta-oscura__inner > p { margin-left: 0; color: var(--brand-gris); font-size: 1.1rem; }
+.tema-noche .requisitos-intro { margin-left: 0; color: var(--brand-gris); }
+.tema-noche .requisitos-grid { gap: 16px; margin: 8px 0 40px; }
+.tema-noche .requisito-card {
+  padding: 22px;
+  border-radius: var(--radius);
+  background: var(--bg-alt);
+  border: 1px solid var(--brand-gris-claro);
+  color: var(--brand-negro);
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+.tema-noche #crear-club .btn--primary {
+  background: var(--brand-negro);
+  color: #fff;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tema-noche #crear-club .btn--primary:hover { background: #24292c; box-shadow: 0 10px 24px -10px rgba(13, 15, 16, 0.6); }
+}
+
+/* ============================================================
+   ANIMACIONES
+   ============================================================ */
+@keyframes noche-cinta { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes noche-flota { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+@keyframes noche-pulso { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tema-noche .cinta__pista,
+  .tema-noche .hero-tile,
+  .tema-noche .hero__pulso-punto { animation: none; }
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width: 640px) {
+  .tema-noche .hero { padding-bottom: 80px; }
+  .tema-noche .cinta { padding: 12px 0; }
+  .tema-noche .cinta__item { font-size: 1.35rem; gap: 18px; padding-right: 18px; }
+  .tema-noche .cifras { padding: 64px 20px 0; }
+  .tema-noche .cifra__numero { font-size: 2.8rem; }
+}
