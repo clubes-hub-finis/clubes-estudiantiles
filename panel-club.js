@@ -32,7 +32,11 @@ import {
   dataUrlABlobUrl,
   textoAHtml,
   plantillaCorreo,
-  llamarAppsScript
+  llamarAppsScript,
+  colorParaCategoria,
+  monograma,
+  confirmar,
+  avisar
 } from "./comun.js";
 
 /* ============================================================
@@ -114,6 +118,7 @@ onAuthStateChanged(auth, (user) => {
   }
   mostrarPantalla("cargando");
   $("usuario-actual").textContent = user.displayName || user.email;
+  $("avatar-usuario").textContent = (user.displayName || user.email || "E").trim().charAt(0).toUpperCase();
 
   const q = esAdmin
     ? query(collection(db, "clubes"), orderBy("nombre"))
@@ -171,20 +176,20 @@ function suscribirClub() {
     query(collection(db, "solicitudes"), where("clubId", "==", id)),
     (snap) => {
       solicitudes = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.tipo === "inscripcion");
-      renderCabecera(); renderMiembros(); renderSolicitudes(); renderDestinatarios(); actualizarPreview();
+      renderCabecera(); renderMiembros(); renderSolicitudes(); renderDestinatarios(); actualizarPreview(); renderInicio();
     },
     errorDe("las inscripciones")
   ));
 
   unsubsClub.push(onSnapshot(
     collection(db, "clubes", id, "movimientos"),
-    (snap) => { movimientos = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderFinanzas(); },
+    (snap) => { movimientos = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderFinanzas(); renderInicio(); },
     errorDe("las finanzas")
   ));
 
   unsubsClub.push(onSnapshot(
     query(collection(db, "solicitudesEspacio"), where("clubId", "==", id)),
-    (snap) => { solicitudesEspacio = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderSolicitudesEspacio(); },
+    (snap) => { solicitudesEspacio = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderSolicitudesEspacio(); renderInicio(); },
     errorDe("las solicitudes de espacio")
   ));
 
@@ -222,16 +227,24 @@ function renderTodo() {
   renderSolicitudesEspacio();
   renderFinanzas();
   renderDatos();
+  renderInicio();
 }
 
 /* ============================================================
    TABS
    ============================================================ */
-document.querySelectorAll("#tabs .filtro-chip").forEach((btn) => {
+document.querySelectorAll("#tabs [data-tab]").forEach((btn) => {
   btn.addEventListener("click", () => abrirTab(btn.dataset.tab));
 });
+document.querySelectorAll("[data-ir]").forEach((btn) => {
+  btn.addEventListener("click", () => abrirTab(btn.dataset.ir));
+});
 function abrirTab(nombre) {
-  document.querySelectorAll("#tabs .filtro-chip").forEach((b) => b.classList.toggle("activo", b.dataset.tab === nombre));
+  document.querySelectorAll("#tabs [data-tab]").forEach((b) => {
+    const activo = b.dataset.tab === nombre;
+    b.classList.toggle("activo", activo);
+    if (activo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
   document.querySelectorAll(".admin-panel").forEach((p) => p.classList.toggle("activo", p.id === "tab-" + nombre));
 }
 
@@ -257,9 +270,21 @@ function renderCabecera() {
     </span>
     ${c.esPrueba ? '<span class="etiqueta-estado estado-pendiente">club de prueba</span>' : ""}
   `;
-  $("btn-inscripciones").textContent = c.inscripcionesCerradas ? "Reabrir inscripciones" : "Pausar inscripciones";
-  const tabSol = document.querySelector('#tabs [data-tab="solicitudes"]');
-  tabSol.textContent = nP ? `Solicitudes (${nP})` : "Solicitudes";
+  // interruptor de inscripciones
+  const abiertas = !c.inscripcionesCerradas;
+  $("btn-inscripciones").setAttribute("aria-checked", abiertas ? "true" : "false");
+  $("txt-inscripciones").textContent = abiertas ? "Inscripciones abiertas" : "Inscripciones pausadas";
+  // contador de solicitudes en la barra lateral
+  const cuenta = document.querySelector('[data-cuenta="solicitudes"]');
+  cuenta.textContent = nP;
+  cuenta.hidden = nP === 0;
+  // identidad del club: su color y su monograma
+  const color = colorParaCategoria(c.categoria);
+  const mono = monograma(c.nombre);
+  $("pantalla-panel").style.setProperty("--club-color", color);
+  $("lateral-mono").textContent = mono;
+  $("lateral-nombre").textContent = c.nombre || "";
+  $("cabecera-deco").textContent = mono;
 }
 
 $("btn-inscripciones").addEventListener("click", async (e) => {
@@ -269,12 +294,24 @@ $("btn-inscripciones").addEventListener("click", async (e) => {
   btn.disabled = true;
   try {
     await updateDoc(doc(db, "clubes", c.id), { inscripcionesCerradas: !c.inscripcionesCerradas });
-    mostrarEstado($("estado-general"), c.inscripcionesCerradas ? "Inscripciones reabiertas." : "Inscripciones pausadas.", "ok");
+    avisar(c.inscripcionesCerradas ? "Inscripciones reabiertas: el botón vuelve a aparecer en el sitio." : "Inscripciones pausadas: nadie nuevo puede inscribirse.", "ok");
   } catch (err) {
     console.error(err);
-    mostrarEstado($("estado-general"), "No se pudo cambiar el estado de las inscripciones.", "error");
+    avisar("No se pudo cambiar el estado de las inscripciones.", "error");
   } finally {
     btn.disabled = false;
+  }
+});
+
+$("btn-copiar-link").addEventListener("click", async () => {
+  const c = club();
+  if (!c) return;
+  const url = new URL("index.html?club=" + encodeURIComponent(c.id), location.href).href;
+  try {
+    await navigator.clipboard.writeText(url);
+    avisar("Link copiado. Al abrirlo se muestra la ficha del club con el botón para inscribirse.", "ok");
+  } catch {
+    avisar("No se pudo copiar. El link es: " + url, "error");
   }
 });
 
@@ -295,10 +332,10 @@ $("btn-copiar").addEventListener("click", async () => {
 $("btn-excel").addEventListener("click", () => {
   const c = club();
   if (!c) return;
-  if (!window.XLSX) { alert("No se pudo cargar la librería de Excel. Recarga la página."); return; }
+  if (!window.XLSX) { avisar("No se pudo cargar la librería de Excel. Recarga la página.", "error"); return; }
   const m = miembros();
   const p = pendientes();
-  if (m.length === 0 && p.length === 0) { alert(`"${c.nombre}" todavía no tiene miembros ni solicitudes.`); return; }
+  if (m.length === 0 && p.length === 0) { avisar(`«${c.nombre}» todavía no tiene miembros ni solicitudes.`, "error"); return; }
   const encabezados = ["Nombre", "Correo", "Teléfono", "Fecha", "Origen", "Mensaje / nota"];
   const aFila = (s) => ({
     "Nombre": s.nombre || "",
@@ -390,11 +427,23 @@ formMiembro.addEventListener("submit", async (e) => {
   }
 });
 
+function coincideTexto(s, texto) {
+  if (!texto) return true;
+  const t = texto.toLowerCase();
+  return [s.nombre, s.email, s.telefono].some((v) => String(v || "").toLowerCase().includes(t));
+}
+$("buscar-miembros").addEventListener("input", renderMiembros);
+$("buscar-solicitudes").addEventListener("input", renderSolicitudes);
+
 function renderMiembros() {
   const cont = $("lista-miembros");
-  const lista = miembros();
+  const texto = $("buscar-miembros").value.trim();
+  const todos = miembros();
+  const lista = todos.filter((s) => coincideTexto(s, texto));
   if (lista.length === 0) {
-    cont.innerHTML = '<p class="ayuda">Este club todavía no tiene miembros aprobados.</p>';
+    cont.innerHTML = todos.length
+      ? '<p class="ayuda">Nadie coincide con esa búsqueda.</p>'
+      : '<p class="ayuda">Este club todavía no tiene miembros aprobados.</p>';
     return;
   }
   cont.innerHTML = `
@@ -414,9 +463,16 @@ function renderMiembros() {
       </table>
     </div>`;
   cont.querySelectorAll("[data-baja]").forEach((b) => {
-    b.addEventListener("click", () => {
+    b.addEventListener("click", async () => {
       const s = solicitudes.find((x) => x.id === b.dataset.baja);
-      if (s && confirm(`¿Dar de baja a ${s.nombre || "esta persona"} del club?`)) cambiarEstado(s.id, "baja");
+      if (!s) return;
+      const ok = await confirmar({
+        titulo: `¿Dar de baja a ${s.nombre || "esta persona"}?`,
+        mensaje: "Deja de ser miembro y no recibe más correos del club. Puedes reincorporarla desde el historial de Solicitudes.",
+        aceptar: "Dar de baja",
+        peligro: true
+      });
+      if (ok) cambiarEstado(s.id, "baja");
     });
   });
 }
@@ -426,8 +482,9 @@ function renderMiembros() {
    ============================================================ */
 function renderSolicitudes() {
   const contP = $("lista-pendientes");
-  const p = pendientes().sort(porFechaDesc);
-  contP.innerHTML = p.length ? "" : '<p class="ayuda">No hay solicitudes pendientes.</p>';
+  const textoBusqueda = $("buscar-solicitudes").value.trim();
+  const p = pendientes().filter((s) => coincideTexto(s, textoBusqueda)).sort(porFechaDesc);
+  contP.innerHTML = p.length ? "" : (textoBusqueda ? '<p class="ayuda">Nadie coincide con esa búsqueda.</p>' : '<p class="ayuda">No hay solicitudes pendientes.</p>');
   p.forEach((s) => {
     const item = document.createElement("div");
     item.className = "item-admin";
@@ -448,7 +505,7 @@ function renderSolicitudes() {
   });
 
   const contH = $("lista-historial");
-  const h = solicitudes.filter((s) => ["rechazado", "baja"].includes(s.estado)).sort(porFechaDesc);
+  const h = solicitudes.filter((s) => ["rechazado", "baja"].includes(s.estado) && coincideTexto(s, textoBusqueda)).sort(porFechaDesc);
   contH.innerHTML = h.length ? "" : '<p class="ayuda">Sin rechazos ni bajas.</p>';
   h.forEach((s) => {
     const item = document.createElement("div");
@@ -614,7 +671,12 @@ formMailing.addEventListener("submit", async (e) => {
   const dest = destinatariosActuales();
   if (dest.length === 0) return;
   const asunto = formMailing.asunto.value.trim();
-  if (!confirm(`¿Enviar "${asunto}" a ${dest.length} ${dest.length === 1 ? "persona" : "personas"}?`)) return;
+  const confirmado = await confirmar({
+    titulo: `¿Enviar «${asunto}»?`,
+    mensaje: `Le llegará a ${dest.length} ${dest.length === 1 ? "persona" : "personas"}, en copia oculta.`,
+    aceptar: "Enviar correo"
+  });
+  if (!confirmado) return;
   const ok = await enviarMailing(dest.map((s) => s.email.toLowerCase()), saludoPara(dest), false);
   if (ok) {
     formMailing.asunto.value = "";
@@ -769,7 +831,8 @@ function renderSolicitudesEspacio() {
       ${s.estado === "pendiente" ? '<div class="item-admin__acciones"><button class="btn-rechazar" type="button">Cancelar</button></div>' : ""}`;
     const btn = item.querySelector(".btn-rechazar");
     if (btn) btn.addEventListener("click", async () => {
-      if (!confirm("¿Cancelar esta solicitud de espacio?")) return;
+      const ok = await confirmar({ titulo: "¿Cancelar esta solicitud de espacio?", aceptar: "Sí, cancelar", cancelar: "No", peligro: true });
+      if (!ok) return;
       btn.disabled = true;
       try {
         await updateDoc(doc(db, "solicitudesEspacio", s.id), { estado: "cancelada" });
@@ -915,7 +978,14 @@ async function verComprobante(movId, btn) {
 async function borrarMovimiento(movId) {
   const c = club();
   const m = movimientos.find((x) => x.id === movId);
-  if (!m || !confirm(`¿Eliminar "${m.concepto}" por ${formatoCLP(m.monto)}? También se borra su comprobante.`)) return;
+  if (!m) return;
+  const ok = await confirmar({
+    titulo: `¿Eliminar «${m.concepto}»?`,
+    mensaje: `Movimiento por ${formatoCLP(m.monto)}. También se borra su comprobante.`,
+    aceptar: "Eliminar",
+    peligro: true
+  });
+  if (!ok) return;
   try {
     const batch = writeBatch(db);
     batch.delete(doc(db, "clubes", c.id, "movimientos", movId));
@@ -929,8 +999,8 @@ async function borrarMovimiento(movId) {
 
 $("btn-excel-finanzas").addEventListener("click", () => {
   const c = club();
-  if (!window.XLSX) { alert("No se pudo cargar la librería de Excel. Recarga la página."); return; }
-  if (!movimientos.length) { alert("No hay movimientos para exportar."); return; }
+  if (!window.XLSX) { avisar("No se pudo cargar la librería de Excel. Recarga la página.", "error"); return; }
+  if (!movimientos.length) { avisar("No hay movimientos para exportar.", "error"); return; }
   const filas = movimientosOrdenados().map((m) => ({
     "Fecha": fechaCorta(m.fecha),
     "Tipo": m.tipo === "egreso" ? "Egreso" : "Ingreso",
@@ -1014,3 +1084,179 @@ formDatos.addEventListener("submit", async (e) => {
     btn.disabled = false;
   }
 });
+
+/* ============================================================
+   INICIO DEL CLUB — lo que el encargado necesita ver al entrar
+   Usa los datos que el panel ya carga: no suma lecturas.
+   ============================================================ */
+const PLANTILLAS = [
+  {
+    nombre: "Recordatorio de actividad",
+    asunto: "Recordatorio: nuestra próxima actividad",
+    mensaje: "Les recordamos nuestra próxima actividad.\n\nDía:\nHora:\nLugar:\n\nSi no pueden venir, avísennos respondiendo este correo. ¡Nos vemos!"
+  },
+  {
+    nombre: "Bienvenida a nuevos",
+    asunto: "¡Bienvenidos al club!",
+    mensaje: "Qué bueno tenerlos en el club. Les contamos cómo funcionamos:\n\nNos juntamos:\nNuestro grupo de WhatsApp:\n\nCualquier duda, respondan este correo y los ayudamos."
+  },
+  {
+    nombre: "Cambio de horario o lugar",
+    asunto: "Cambio en nuestra próxima actividad",
+    mensaje: "Les avisamos un cambio en la próxima actividad.\n\nAntes:\nAhora:\n\nPerdón por el aviso con poco tiempo. ¡Los esperamos!"
+  }
+];
+
+function pintarPlantillas() {
+  const cont = $("plantillas");
+  if (!cont || cont.childElementCount) return;
+  PLANTILLAS.forEach((p) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "plantilla";
+    b.textContent = p.nombre;
+    b.addEventListener("click", async () => {
+      const hayTexto = formMailing.asunto.value.trim() || formMailing.mensaje.value.trim();
+      if (hayTexto) {
+        const ok = await confirmar({
+          titulo: "¿Reemplazar el correo que estás escribiendo?",
+          mensaje: "Ya hay un borrador en la pestaña Correo.",
+          aceptar: "Usar la plantilla"
+        });
+        if (!ok) return;
+      }
+      formMailing.asunto.value = p.asunto;
+      formMailing.mensaje.value = p.mensaje;
+      abrirTab("mailing");
+      actualizarPreview();
+      formMailing.mensaje.focus();
+    });
+    cont.appendChild(b);
+  });
+}
+
+let inicioClubProgramado = false;
+function renderInicio() {
+  if (inicioClubProgramado) return;
+  inicioClubProgramado = true;
+  requestAnimationFrame(() => {
+    inicioClubProgramado = false;
+    if (!club()) return;
+    pintarPlantillas();
+    pintarInicioPendientes();
+    pintarInicioReserva();
+    pintarInicioCaja();
+    pintarInicioRecientes();
+  });
+}
+
+function iniciales(nombre) {
+  const p = String(nombre || "?").trim().split(/\s+/);
+  return ((p[0] || "?")[0] + (p[1] ? p[1][0] : "")).toUpperCase();
+}
+
+function pintarInicioPendientes() {
+  const cont = $("inicio-pendientes");
+  const p = pendientes().sort(porFechaDesc);
+  $("inicio-pend-meta").textContent = p.length ? `${p.length} ${p.length === 1 ? "pendiente" : "pendientes"}` : "";
+  if (!p.length) {
+    cont.innerHTML = '<div class="bandeja-vacia"><span class="bandeja-vacia__check" aria-hidden="true">✓</span><div><strong>Todo al día.</strong><br>Nadie está esperando respuesta.</div></div>';
+    return;
+  }
+  cont.innerHTML = "";
+  p.slice(0, 5).forEach((s) => {
+    const item = document.createElement("div");
+    item.className = "persona-fila";
+    item.innerHTML = `
+      <span class="persona-fila__avatar" aria-hidden="true">${esc(iniciales(s.nombre || s.email))}</span>
+      <div class="persona-fila__texto">
+        <strong>${esc(s.nombre || s.email)}</strong>
+        <span>${esc([s.email, s.mensaje ? "«" + s.mensaje + "»" : ""].filter(Boolean).join(" · "))}</span>
+      </div>
+      <div class="persona-fila__acciones">
+        <button class="boton-icono" type="button" data-accion="rechazar" aria-label="Rechazar a ${esc(s.nombre || s.email)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+        <button class="boton-negro" type="button" data-accion="aceptar">Aceptar</button>
+      </div>`;
+    item.querySelector('[data-accion="aceptar"]').addEventListener("click", async (e) => {
+      e.currentTarget.disabled = true;
+      await cambiarEstado(s.id, "aprobado");
+      avisar(`${s.nombre || s.email} ya es parte del club.`, "ok");
+    });
+    item.querySelector('[data-accion="rechazar"]').addEventListener("click", async () => {
+      const ok = await confirmar({ titulo: `¿Rechazar a ${s.nombre || s.email}?`, mensaje: "Queda en el historial y la puedes reincorporar después.", aceptar: "Rechazar", peligro: true });
+      if (ok) cambiarEstado(s.id, "rechazado");
+    });
+    cont.appendChild(item);
+  });
+  if (p.length > 5) {
+    const mas = document.createElement("button");
+    mas.type = "button";
+    mas.className = "btn-link";
+    mas.style.marginTop = "10px";
+    mas.textContent = `Ver las ${p.length} solicitudes →`;
+    mas.addEventListener("click", () => abrirTab("solicitudes"));
+    cont.appendChild(mas);
+  }
+}
+
+function pintarInicioReserva() {
+  const cont = $("inicio-reserva");
+  const hoy = hoyISO();
+  const proximas = solicitudesEspacio
+    .filter((s) => (s.estado === "aprobado" || s.estado === "pendiente") && (s.fecha || "") >= hoy)
+    .sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "") || (a.horaInicio || "").localeCompare(b.horaInicio || ""));
+  const r = proximas[0];
+  if (!r) {
+    cont.innerHTML = `
+      <p class="tarjeta__eyebrow">Próxima reserva</p>
+      <p class="reserva__vacia">No hay espacios reservados próximamente.</p>
+      <button class="btn btn--primary btn--sm" type="button" id="inicio-pedir-espacio">Solicitar un espacio</button>`;
+    $("inicio-pedir-espacio").addEventListener("click", () => abrirModalEspacio());
+    return;
+  }
+  const [a, m, d] = r.fecha.split("-").map(Number);
+  const mes = new Date(a, m - 1, d).toLocaleDateString("es-CL", { month: "short" }).replace(".", "").toUpperCase();
+  cont.innerHTML = `
+    <p class="tarjeta__eyebrow">Próxima reserva ${r.estado === "pendiente" ? '<span class="chip-tipo chip-tipo--espacio">por aprobar</span>' : ""}</p>
+    <div class="reserva">
+      <div class="bloque-fecha"><span class="bloque-fecha__dia">${d}</span><span class="bloque-fecha__mes">${esc(mes)}</span></div>
+      <div>
+        <div class="reserva__titulo">${esc(r.motivo || r.espacioNombre)}</div>
+        <div class="reserva__detalle">${esc(r.espacioNombre)} · ${esc(r.horaInicio)} a ${esc(r.horaFin)}${r.asistentes ? ` · ${esc(r.asistentes)} personas` : ""}</div>
+      </div>
+    </div>
+    <div class="fila-botones" style="margin-top:16px">
+      <button class="btn btn--primary btn--sm" type="button" id="inicio-correo-reserva">Avisar a los miembros</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="inicio-ver-espacios">${proximas.length > 1 ? `Ver las ${proximas.length} reservas` : "Ver espacios"}</button>
+    </div>`;
+  $("inicio-ver-espacios").addEventListener("click", () => abrirTab("espacios"));
+  $("inicio-correo-reserva").addEventListener("click", () => {
+    formMailing.asunto.value = `Nos vemos el ${fechaLarga(r.fecha).replace(/ de \d{4}$/, "")}`;
+    formMailing.mensaje.value = `Les recordamos nuestra próxima actividad${r.motivo ? ": " + r.motivo : ""}.\n\nDía: ${fechaLarga(r.fecha)}\nHora: ${r.horaInicio} a ${r.horaFin}\nLugar: ${r.espacioNombre}\n\n¡Los esperamos!`;
+    abrirTab("mailing");
+    actualizarPreview();
+    formMailing.mensaje.focus();
+  });
+}
+
+function pintarInicioCaja() {
+  const ingresos = movimientos.filter((m) => m.tipo === "ingreso").reduce((t, m) => t + (Number(m.monto) || 0), 0);
+  const egresos = movimientos.filter((m) => m.tipo === "egreso").reduce((t, m) => t + (Number(m.monto) || 0), 0);
+  const saldo = ingresos - egresos;
+  const ultimos = movimientosOrdenados().slice(0, 3);
+  $("inicio-caja").innerHTML = `
+    <div class="caja__saldo ${saldo < 0 ? "monto-egreso" : ""}">${formatoCLP(saldo)}</div>
+    <div class="tarjeta__nota" style="margin:2px 0 10px">Saldo actual</div>
+    ${ultimos.length
+      ? `<ul class="lista-simple">${ultimos.map((m) => `
+          <li><span>${esc(m.concepto)}<small>${esc(fechaCorta(m.fecha))}</small></span>
+          <strong class="${m.tipo === "egreso" ? "monto-egreso" : "monto-ingreso"}">${m.tipo === "egreso" ? "−" : "+"}${formatoCLP(m.monto)}</strong></li>`).join("")}</ul>`
+      : '<p class="tarjeta__nota">Todavía no hay movimientos. Regístralos en la pestaña Caja.</p>'}`;
+}
+
+function pintarInicioRecientes() {
+  const lista = solicitudes.filter((s) => s.estado === "aprobado").sort(porFechaDesc).slice(0, 5);
+  $("inicio-recientes").innerHTML = lista.length
+    ? lista.map((s) => `<li><span><span class="persona-mini" aria-hidden="true">${esc(iniciales(s.nombre || s.email))}</span>${esc(s.nombre || s.email)}</span><small>${esc(fechaTexto(s.fecha).split(",")[0] || "")}</small></li>`).join("")
+    : '<li class="lista-simple__vacio">Aún no hay miembros.</li>';
+}

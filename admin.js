@@ -25,7 +25,13 @@ import {
   fechaLarga,
   mostrarEstado,
   redimensionarImagen,
-  llamarAppsScript
+  llamarAppsScript,
+  hoyISO,
+  colorParaCategoria,
+  monograma,
+  confirmar,
+  pedirTexto,
+  avisar
 } from "./comun.js";
 
 /* ============================================================
@@ -109,8 +115,9 @@ onAuthStateChanged(auth, async (user) => {
   }
   if (user) {
     loginPanel.style.display = "none";
-    adminPanel.style.display = "block";
+    adminPanel.style.display = "";
     $("usuario-actual").textContent = user.displayName || user.email;
+    $("avatar-usuario").textContent = (user.displayName || user.email || "A").trim().charAt(0).toUpperCase();
     if (!listenersIniciados) {
       listenersIniciados = true;
       cargarClubes();
@@ -129,9 +136,30 @@ onAuthStateChanged(auth, async (user) => {
 /* ============================================================
    TABS
    ============================================================ */
+const TITULOS_TAB = {
+  inicio: "Inicio",
+  clubes: "Clubes",
+  encargado: "Vista encargado",
+  propuestas: "Propuestas de club",
+  incorporaciones: "Incorporaciones",
+  espacios: "Espacios",
+  formulario: "Formulario «Crear club»",
+  portada: "Portada",
+  pruebas: "Zona de pruebas"
+};
 function abrirTab(nombre) {
-  document.querySelectorAll(".admin-tabs [data-tab]").forEach((b) => b.classList.toggle("activo", b.dataset.tab === nombre));
+  document.querySelectorAll(".admin-tabs [data-tab]").forEach((b) => {
+    const activo = b.dataset.tab === nombre;
+    b.classList.toggle("activo", activo);
+    if (activo) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
   document.querySelectorAll(".admin-panel").forEach((p) => p.classList.toggle("activo", p.id === "tab-" + nombre));
+  $("titulo-seccion").textContent = TITULOS_TAB[nombre] || "";
+  window.scrollTo({ top: 0 });
+}
+{
+  const hoy = new Date().toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" });
+  $("fecha-hoy").textContent = hoy;
 }
 document.querySelectorAll(".admin-tabs [data-tab]").forEach((btn) => {
   btn.addEventListener("click", () => abrirTab(btn.dataset.tab));
@@ -200,6 +228,7 @@ function cargarClubes() {
     renderListaClubes();
     renderSelectorEncargado();
     renderZonaPruebas();
+    renderInicio();
     repararDatosAntiguos();
   });
 }
@@ -249,8 +278,15 @@ function renderListaClubes() {
     item.querySelector(".btn-ver-encargado").addEventListener("click", () => abrirPanelClub(club.id));
     item.querySelector(".btn-editar").addEventListener("click", () => cargarClubEnFormulario(club));
     item.querySelector(".btn-borrar").addEventListener("click", async () => {
-      if (confirm(`¿Borrar el club "${club.nombre}"? Sus inscripciones quedan guardadas, pero el club deja de existir.`)) {
+      const ok = await confirmar({
+        titulo: `¿Borrar «${club.nombre}»?`,
+        mensaje: "Sus inscripciones quedan guardadas, pero el club deja de existir y desaparece del sitio.",
+        aceptar: "Borrar club",
+        peligro: true
+      });
+      if (ok) {
         await deleteDoc(doc(db, "clubes", club.id));
+        avisar("Club borrado.", "ok");
       }
     });
     listaClubes.appendChild(item);
@@ -348,6 +384,7 @@ function cargarSolicitudes() {
     renderListaSolicitudes();
     renderListaClubes();
     renderZonaPruebas();
+    renderInicio();
     repararDatosAntiguos();
   });
 }
@@ -356,12 +393,24 @@ function cambiarEstadoSolicitud(id, estado) {
   return updateDoc(doc(db, "solicitudes", id), { estado });
 }
 
-function renderListaSolicitudes() {
-  const propuestas = ultimasSolicitudes.filter((s) => s.tipo !== "inscripcion");
-  const incorporaciones = ultimasSolicitudes.filter((s) => s.tipo === "inscripcion");
-  pintarLista(listaPropuestas, propuestas, "Todavía no hay propuestas de nuevos clubes.");
-  pintarLista(listaIncorporaciones, incorporaciones, "Todavía no hay incorporaciones.");
+// Filtro de texto en Propuestas e Incorporaciones (también lo usa el buscador Ctrl+K)
+function coincide(s, texto) {
+  if (!texto) return true;
+  const t = texto.toLowerCase();
+  return [s.nombre, s.email, s.telefono, nombreClubDe(s), s.nombreClub]
+    .some((v) => String(v || "").toLowerCase().includes(t));
 }
+function renderListaSolicitudes() {
+  const tP = $("buscar-propuestas").value.trim();
+  const tI = $("buscar-incorporaciones").value.trim();
+  const propuestas = ultimasSolicitudes.filter((s) => s.tipo !== "inscripcion" && coincide(s, tP));
+  const incorporaciones = ultimasSolicitudes.filter((s) => s.tipo === "inscripcion" && coincide(s, tI));
+  pintarLista(listaPropuestas, propuestas, tP ? "No hay propuestas que coincidan." : "Todavía no hay propuestas de nuevos clubes.");
+  pintarLista(listaIncorporaciones, incorporaciones, tI ? "No hay incorporaciones que coincidan." : "Todavía no hay incorporaciones.");
+  actualizarCuentas();
+}
+$("buscar-propuestas").addEventListener("input", renderListaSolicitudes);
+$("buscar-incorporaciones").addEventListener("input", renderListaSolicitudes);
 
 function nombreClubDe(s) {
   if (s.clubId) {
@@ -497,9 +546,13 @@ function renderEspacios() {
       formEspacio.scrollIntoView({ behavior: "smooth" });
     });
     item.querySelector('[data-accion="borrar"]').addEventListener("click", async () => {
-      if (confirm(`¿Borrar el espacio "${esp.nombre}"? Las solicitudes antiguas se mantienen.`)) {
-        await deleteDoc(doc(db, "espacios", esp.id));
-      }
+      const ok = await confirmar({
+        titulo: `¿Borrar el espacio «${esp.nombre}»?`,
+        mensaje: "Las solicitudes antiguas se mantienen.",
+        aceptar: "Borrar espacio",
+        peligro: true
+      });
+      if (ok) await deleteDoc(doc(db, "espacios", esp.id));
     });
     listaEspacios.appendChild(item);
   });
@@ -510,6 +563,7 @@ function cargarSolicitudesEspacio() {
     solicitudesEspacio = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "") || (a.horaInicio || "").localeCompare(b.horaInicio || ""));
     renderSolicitudesEspacio();
+    renderInicio();
   });
 }
 
@@ -523,9 +577,7 @@ document.querySelectorAll("#filtro-sol-espacio [data-filtro]").forEach((b) => {
 
 function renderSolicitudesEspacio() {
   const cont = $("lista-sol-espacio");
-  const nPend = solicitudesEspacio.filter((s) => s.estado === "pendiente").length;
-  const tab = document.querySelector('.admin-tabs [data-tab="espacios"]');
-  if (tab) tab.textContent = nPend ? `Espacios (${nPend})` : "Espacios";
+  actualizarCuentas();
 
   const lista = filtroSolEspacio === "todas" ? solicitudesEspacio : solicitudesEspacio.filter((s) => s.estado === filtroSolEspacio);
   cont.innerHTML = "";
@@ -555,19 +607,28 @@ function renderSolicitudesEspacio() {
     if (aprobar) aprobar.addEventListener("click", () => responderEspacio(s, "aprobado", aprobar));
     if (rechazar) rechazar.addEventListener("click", () => responderEspacio(s, "rechazado", rechazar));
     item.querySelector("[data-borrar]").addEventListener("click", async () => {
-      if (confirm("¿Borrar esta solicitud de espacio? No se avisa al encargado.")) await deleteDoc(doc(db, "solicitudesEspacio", s.id));
+      const ok = await confirmar({
+        titulo: "¿Borrar esta solicitud de espacio?",
+        mensaje: "No se le avisa al encargado.",
+        aceptar: "Borrar",
+        peligro: true
+      });
+      if (ok) await deleteDoc(doc(db, "solicitudesEspacio", s.id));
     });
     cont.appendChild(item);
   });
 }
 
 async function responderEspacio(s, estado, btn) {
-  const comentario = prompt(
-    estado === "aprobado"
+  const comentario = await pedirTexto({
+    titulo: estado === "aprobado" ? `Aprobar ${s.espacioNombre}` : `Rechazar ${s.espacioNombre}`,
+    mensaje: estado === "aprobado"
       ? "Comentario para el encargado (opcional). Ej: la llave se retira en la DAE."
-      : "¿Por qué no se aprueba? (opcional, le llega al encargado)",
-    s.comentarioAdmin || ""
-  );
+      : "¿Por qué no se aprueba? (opcional, le llega al encargado por correo)",
+    valor: s.comentarioAdmin || "",
+    aceptar: estado === "aprobado" ? "Aprobar y avisar" : "Rechazar y avisar",
+    peligro: estado !== "aprobado"
+  });
   if (comentario === null) return; // canceló
   const estadoEl = $("estado-sol-espacio");
   btn.disabled = true;
@@ -586,13 +647,16 @@ async function responderEspacio(s, estado, btn) {
         comentario: comentario.trim()
       }, auth.currentUser);
       mostrarEstado(estadoEl, `Solicitud ${estado === "aprobado" ? "aprobada" : "rechazada"}. Se le avisó por correo a ${s.solicitanteEmail}.`, "ok");
+      avisar(`Espacio ${estado === "aprobado" ? "aprobado" : "rechazado"}. Se avisó a ${s.solicitanteEmail}.`, "ok");
     } catch (err) {
       console.error(err);
       mostrarEstado(estadoEl, "Se guardó la respuesta, pero no se pudo enviar el correo: " + err.message, "error");
+      avisar("Se guardó la respuesta, pero no se pudo enviar el correo.", "error");
     }
   } catch (err) {
     console.error(err);
     mostrarEstado(estadoEl, "No se pudo actualizar la solicitud.", "error");
+    avisar("No se pudo actualizar la solicitud de espacio.", "error");
   } finally {
     btn.disabled = false;
   }
@@ -910,7 +974,13 @@ $("btn-pruebas-limpiar").addEventListener("click", async (e) => {
     avisoPruebas("No hay inscripciones de prueba para borrar.");
     return;
   }
-  if (!confirm(`¿Borrar ${aBorrar.length} inscripciones del club de pruebas? El club se mantiene.`)) return;
+  const ok = await confirmar({
+    titulo: `¿Borrar ${aBorrar.length} inscripciones de prueba?`,
+    mensaje: "El club de pruebas se mantiene.",
+    aceptar: "Borrar",
+    peligro: true
+  });
+  if (!ok) return;
   const btn = e.currentTarget;
   btn.disabled = true;
   try {
@@ -921,5 +991,400 @@ $("btn-pruebas-limpiar").addEventListener("click", async (e) => {
     avisoPruebas("No se pudieron borrar todas las inscripciones.", "error");
   } finally {
     btn.disabled = false;
+  }
+});
+
+/* ============================================================
+   INICIO — cifras, bandeja «Para resolver», espacios de la semana,
+   actividad reciente y clubes de un vistazo.
+   Usa solo datos que el admin ya tiene cargados: no suma lecturas.
+   ============================================================ */
+const msDe = (t) => (t && t.toMillis ? t.toMillis() : 0);
+const clubesReales = () => clubesActuales.filter((c) => !c.esPrueba);
+const clubPorId = (id) => clubesActuales.find((c) => c.id === id);
+
+function tiempoRelativo(ms) {
+  if (!ms) return "";
+  const min = Math.round((Date.now() - ms) / 60000);
+  if (min < 1) return "recién";
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  if (d === 1) return "ayer";
+  if (d < 30) return `hace ${d} días`;
+  return new Date(ms).toLocaleDateString("es-CL", { day: "numeric", month: "short" });
+}
+
+function colorDeSolicitud(s) {
+  const c = s.clubId ? clubPorId(s.clubId) : clubesActuales.find((x) => x.nombre === s.club);
+  if (c) return colorParaCategoria(c.categoria);
+  return s.tipo === "inscripcion" ? "var(--brand-gris)" : "var(--sec-morado)";
+}
+
+function actualizarCuentas() {
+  const n = {
+    propuestas: ultimasSolicitudes.filter((s) => s.tipo !== "inscripcion" && s.estado === "pendiente").length,
+    incorporaciones: ultimasSolicitudes.filter((s) => s.tipo === "inscripcion" && s.estado === "pendiente").length,
+    espacios: solicitudesEspacio.filter((s) => s.estado === "pendiente").length
+  };
+  document.querySelectorAll("[data-cuenta]").forEach((el) => {
+    const v = n[el.dataset.cuenta] || 0;
+    el.textContent = v;
+    el.hidden = v === 0;
+  });
+  return n;
+}
+
+let inicioProgramado = false;
+function renderInicio() {
+  // varios onSnapshot pueden llegar juntos: se pinta una sola vez por cuadro
+  if (inicioProgramado) return;
+  inicioProgramado = true;
+  requestAnimationFrame(() => {
+    inicioProgramado = false;
+    pintarCifras();
+    pintarBandeja();
+    pintarSemana();
+    pintarFeed();
+    pintarVistazo();
+  });
+}
+
+function pintarCifras() {
+  const reales = clubesReales();
+  const idsReales = new Set(reales.map((c) => c.id));
+  const inscReales = ultimasSolicitudes.filter((s) => s.tipo === "inscripcion" && !s.esPrueba && (!s.clubId || idsReales.has(s.clubId)));
+  const aprobadas = inscReales.filter((s) => s.estado === "aprobado");
+  const personas = new Set(aprobadas.map((s) => (s.email || s.nombre || "").toLowerCase()).filter(Boolean)).size;
+  const n = actualizarCuentas();
+  const pendientes = n.propuestas + n.incorporaciones + n.espacios;
+  const hace7 = Date.now() - 7 * 864e5;
+  const semana = ultimasSolicitudes.filter((s) => !s.esPrueba && msDe(s.fecha) >= hace7).length;
+  const abiertos = reales.filter((c) => !c.inscripcionesCerradas).length;
+
+  const cifras = [
+    { valor: reales.length, label: reales.length === 1 ? "Club activo" : "Clubes activos", sub: `${abiertos} con inscripciones abiertas`, clase: "cifra-panel--oscura" },
+    { valor: personas, label: "Estudiantes en clubes", sub: `${aprobadas.length} inscripciones aprobadas`, clase: "" },
+    { valor: pendientes, label: "Por resolver", sub: pendientes ? "entre solicitudes y espacios" : "todo al día", clase: "" },
+    { valor: semana, label: "Solicitudes nuevas", sub: "en los últimos 7 días", clase: "cifra-panel--cian" }
+  ];
+  $("inicio-cifras").innerHTML = cifras.map((c) => `
+    <div class="cifra-panel ${c.clase}">
+      <span class="cifra-panel__label">${esc(c.label)}</span>
+      <span class="cifra-panel__valor">${esc(c.valor)}</span>
+      <span class="cifra-panel__sub">${esc(c.sub)}</span>
+    </div>`).join("");
+}
+
+const ICONO_X = '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>';
+
+function pintarBandeja() {
+  const cont = $("bandeja-lista");
+  const sol = ultimasSolicitudes.filter((s) => s.estado === "pendiente").map((s) => ({
+    tipo: s.tipo === "inscripcion" ? "incorporacion" : "propuesta",
+    ms: msDe(s.fecha),
+    dato: s
+  }));
+  const esp = solicitudesEspacio.filter((s) => s.estado === "pendiente").map((s) => ({ tipo: "espacio", ms: msDe(s.creado), dato: s }));
+  const todos = [...sol, ...esp].sort((a, b) => b.ms - a.ms);
+  $("bandeja-meta").textContent = todos.length ? `${todos.length} ${todos.length === 1 ? "pendiente" : "pendientes"}` : "";
+
+  if (!todos.length) {
+    cont.innerHTML = `<div class="bandeja-vacia"><span class="bandeja-vacia__check" aria-hidden="true">✓</span><div><strong>Todo al día.</strong><br>No hay solicitudes ni espacios esperando respuesta.</div></div>`;
+    return;
+  }
+  const visibles = todos.slice(0, 7);
+  cont.innerHTML = "";
+  visibles.forEach((it) => {
+    const s = it.dato;
+    let titulo, detalle, etiqueta, mono, color, tab;
+    if (it.tipo === "espacio") {
+      const c = clubPorId(s.clubId);
+      etiqueta = "Espacio";
+      titulo = `${s.espacioNombre} · ${fechaLarga(s.fecha).replace(/ de \d{4}$/, "")}, ${s.horaInicio}`;
+      detalle = `${s.clubNombre}${s.motivo ? " · " + s.motivo : ""}${s.asistentes ? ` · ${s.asistentes} personas` : ""}`;
+      mono = monograma(s.clubNombre);
+      color = c ? colorParaCategoria(c.categoria) : "var(--brand-gris)";
+      tab = "espacios";
+    } else if (it.tipo === "incorporacion") {
+      etiqueta = "Incorporación";
+      titulo = `${s.nombre || s.email} → ${nombreClubDe(s)}`;
+      detalle = [s.email, s.mensaje].filter(Boolean).join(" · ");
+      mono = monograma(nombreClubDe(s));
+      color = colorDeSolicitud(s);
+      tab = "incorporaciones";
+    } else {
+      etiqueta = "Propuesta";
+      titulo = s.nombreClub || "Nuevo club";
+      detalle = `Propuesta de ${s.nombre || s.email}${s.mensaje ? " · " + s.mensaje : ""}`;
+      mono = monograma(s.nombreClub || "Nuevo club");
+      color = "var(--sec-morado)";
+      tab = "propuestas";
+    }
+    const item = document.createElement("div");
+    item.className = "bandeja-item";
+    item.innerHTML = `
+      <span class="bandeja-item__mono" style="background:${color}" aria-hidden="true">${esc(mono)}</span>
+      <div class="bandeja-item__texto">
+        <div class="bandeja-item__meta"><span class="chip-tipo chip-tipo--${it.tipo}">${etiqueta}</span>${s.esPrueba ? '<span class="chip-tipo chip-tipo--prueba">prueba</span>' : ""}<span>${esc(tiempoRelativo(it.ms))}</span></div>
+        <div class="bandeja-item__titulo">${esc(titulo)}</div>
+        ${detalle ? `<div class="bandeja-item__detalle">${esc(detalle)}</div>` : ""}
+      </div>
+      <div class="bandeja-item__acciones">
+        <button class="boton-icono" type="button" data-accion="rechazar" aria-label="Rechazar">${ICONO_X}</button>
+        <button class="boton-suave" type="button" data-accion="ver">Ver</button>
+        <button class="boton-negro" type="button" data-accion="aprobar">${it.tipo === "incorporacion" ? "Aceptar" : "Aprobar"}</button>
+      </div>`;
+    item.querySelector('[data-accion="ver"]').addEventListener("click", () => {
+      abrirTab(tab);
+      if (tab === "incorporaciones" || tab === "propuestas") {
+        const input = $("buscar-" + tab);
+        input.value = s.email || s.nombre || "";
+        renderListaSolicitudes();
+      }
+      if (tab === "espacios") {
+        const chip = document.querySelector('#filtro-sol-espacio [data-filtro="pendiente"]');
+        if (chip) chip.click();
+      }
+    });
+    item.querySelector('[data-accion="aprobar"]').addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      if (it.tipo === "espacio") return responderEspacio(s, "aprobado", btn);
+      btn.disabled = true;
+      try {
+        await cambiarEstadoSolicitud(s.id, "aprobado");
+        avisar(it.tipo === "incorporacion" ? `${s.nombre || s.email} quedó en ${nombreClubDe(s)}.` : "Propuesta aprobada.", "ok");
+      } catch (err) {
+        console.error(err);
+        btn.disabled = false;
+        avisar("No se pudo aprobar.", "error");
+      }
+    });
+    item.querySelector('[data-accion="rechazar"]').addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      if (it.tipo === "espacio") return responderEspacio(s, "rechazado", btn);
+      const ok = await confirmar({
+        titulo: "¿Rechazar esta solicitud?",
+        mensaje: titulo,
+        aceptar: "Rechazar",
+        peligro: true
+      });
+      if (!ok) return;
+      try {
+        await cambiarEstadoSolicitud(s.id, "rechazado");
+        avisar("Solicitud rechazada.", "ok");
+      } catch (err) {
+        console.error(err);
+        avisar("No se pudo rechazar.", "error");
+      }
+    });
+    cont.appendChild(item);
+  });
+  if (todos.length > visibles.length) {
+    const mas = document.createElement("p");
+    mas.className = "tarjeta__nota";
+    mas.textContent = `Y ${todos.length - visibles.length} más en las pestañas de la izquierda.`;
+    cont.appendChild(mas);
+  }
+}
+
+function isoDe(fecha) {
+  return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}-${String(fecha.getDate()).padStart(2, "0")}`;
+}
+
+function pintarSemana() {
+  const hoy = new Date();
+  const lunes = new Date(hoy);
+  lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
+  const hoyIso = hoyISO();
+  const DIAS_CORTOS = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"];
+  const html = DIAS_CORTOS.map((nombre, i) => {
+    const d = new Date(lunes);
+    d.setDate(lunes.getDate() + i);
+    const iso = isoDe(d);
+    const reservas = solicitudesEspacio
+      .filter((s) => s.fecha === iso && (s.estado === "aprobado" || s.estado === "pendiente"))
+      .sort((a, b) => (a.horaInicio || "").localeCompare(b.horaInicio || ""));
+    return `
+      <div class="semana__dia ${iso === hoyIso ? "semana__dia--hoy" : ""}">
+        <div class="semana__nombre">${nombre} ${d.getDate()}</div>
+        ${reservas.map((s) => `
+          <div class="semana__bloque ${s.estado === "pendiente" ? "semana__bloque--pendiente" : ""}" title="${esc(`${s.clubNombre} · ${s.espacioNombre} · ${s.horaInicio}–${s.horaFin}`)}">
+            <strong>${esc(s.horaInicio)}</strong> ${esc(s.clubNombre)}<br><span>${esc(s.espacioNombre)}</span>
+          </div>`).join("")}
+      </div>`;
+  }).join("");
+  $("semana-espacios").innerHTML = html;
+}
+
+function pintarFeed() {
+  const eventos = [
+    ...ultimasSolicitudes.filter((s) => !s.esPrueba).map((s) => {
+      const club = nombreClubDe(s);
+      let texto;
+      if (s.tipo !== "inscripcion") texto = `${s.nombre || "Alguien"} propuso el club «${s.nombreClub || "sin nombre"}»`;
+      else if (s.origen === "manual") texto = `${s.nombre || s.email} fue inscrito a mano en ${club}`;
+      else texto = `${s.nombre || s.email} pidió unirse a ${club}`;
+      return { ms: msDe(s.fecha), texto, color: colorDeSolicitud(s) };
+    }),
+    ...solicitudesEspacio.map((s) => {
+      const c = clubPorId(s.clubId);
+      return { ms: msDe(s.creado), texto: `${s.clubNombre} pidió ${s.espacioNombre} para el ${fechaLarga(s.fecha).replace(/ de \d{4}$/, "")}`, color: c ? colorParaCategoria(c.categoria) : "var(--accent)" };
+    })
+  ].filter((e) => e.ms).sort((a, b) => b.ms - a.ms).slice(0, 6);
+
+  $("feed-reciente").innerHTML = eventos.length
+    ? eventos.map((e) => `<li><span class="feed__punto" style="background:${e.color}"></span><div><div>${esc(e.texto)}</div><div class="feed__hace">${esc(tiempoRelativo(e.ms))}</div></div></li>`).join("")
+    : '<li class="feed__vacio">Aún no hay movimiento.</li>';
+}
+
+function estadoDeClub(c, nMiembros) {
+  if (!c.encargadoEmail) return { clase: "alerta", texto: "Revisar", motivo: "sin correo de encargado" };
+  if (nMiembros === 0) return { clase: "atento", texto: "Atento", motivo: "sin miembros" };
+  if (c.inscripcionesCerradas) return { clase: "atento", texto: "Atento", motivo: "inscripciones pausadas" };
+  return { clase: "ok", texto: "Funcionando", motivo: "" };
+}
+
+function pintarVistazo() {
+  const cont = $("vistazo-clubes");
+  const reales = clubesReales();
+  if (!reales.length) {
+    cont.innerHTML = '<p class="ayuda" style="padding:16px 22px;margin:0">Todavía no hay clubes.</p>';
+    return;
+  }
+  cont.innerHTML = `
+    <table class="tabla-miembros tabla-vistazo">
+      <thead><tr><th>Club</th><th class="num">Miembros</th><th class="num">Pendientes</th><th>Inscripciones</th><th>Encargado</th><th>Estado</th></tr></thead>
+      <tbody>
+        ${reales.map((c) => {
+          const nM = miembrosDeClub(c).length;
+          const nP = pendientesDeClub(c).length;
+          const e = estadoDeClub(c, nM);
+          return `
+          <tr>
+            <td><button class="vistazo-club" type="button" data-abrir="${esc(c.id)}" title="Abrir el panel de este club">
+              <span class="vistazo-club__mono" style="background:${colorParaCategoria(c.categoria)}" aria-hidden="true">${esc(monograma(c.nombre))}</span>
+              <span><strong>${esc(c.nombre)}</strong>${c.categoria ? `<span class="vistazo-club__cat">${esc(c.categoria)}</span>` : ""}</span>
+            </button></td>
+            <td class="num">${nM}</td>
+            <td class="num">${nP || "—"}</td>
+            <td>${c.inscripcionesCerradas ? "Pausadas" : "Abiertas"}</td>
+            <td>${c.encargadoNombre ? esc(c.encargadoNombre) : (c.encargadoEmail ? esc(c.encargadoEmail) : '<span class="texto-alerta">sin asignar</span>')}</td>
+            <td><span class="semaforo semaforo--${e.clase}">${e.texto}</span>${e.motivo ? `<span class="semaforo__motivo">${esc(e.motivo)}</span>` : ""}</td>
+          </tr>`;
+        }).join("")}
+      </tbody>
+    </table>`;
+  cont.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", () => abrirPanelClub(b.dataset.abrir)));
+}
+
+/* ============================================================
+   BUSCADOR GLOBAL — Ctrl + K (o el botón de arriba)
+   Busca en lo que ya está cargado: clubes y personas.
+   ============================================================ */
+const buscador = $("buscador");
+const buscadorInput = $("buscador-input");
+const buscadorResultados = $("buscador-resultados");
+let resultadosBuscador = [];
+let indiceBuscador = 0;
+
+function abrirBuscador() {
+  if (adminPanel.style.display === "none") return;
+  buscadorInput.value = "";
+  pintarResultadosBuscador();
+  buscador.showModal();
+  buscadorInput.focus();
+}
+$("btn-buscar").addEventListener("click", abrirBuscador);
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    if (buscador.open) buscador.close(); else abrirBuscador();
+  }
+});
+buscador.addEventListener("click", (e) => { if (e.target === buscador) buscador.close(); });
+
+function calcularResultados(texto) {
+  const t = texto.trim().toLowerCase();
+  if (!t) {
+    return Object.entries(TITULOS_TAB).map(([tab, titulo]) => ({
+      tipo: "Ir a", titulo, detalle: "", accion: () => abrirTab(tab)
+    }));
+  }
+  const clubes = clubesActuales
+    .filter((c) => [c.nombre, c.categoria, c.encargadoNombre, c.encargadoEmail].some((v) => String(v || "").toLowerCase().includes(t)))
+    .slice(0, 5)
+    .map((c) => ({
+      tipo: "Club",
+      titulo: c.nombre,
+      detalle: [c.categoria, c.encargadoNombre || c.encargadoEmail].filter(Boolean).join(" · "),
+      color: colorParaCategoria(c.categoria),
+      accion: () => cargarClubEnFormulario(c)
+    }));
+  const vistos = new Set();
+  const personas = ultimasSolicitudes
+    .filter((s) => coincide(s, t))
+    .filter((s) => {
+      const clave = (s.email || s.nombre || "") + "|" + (s.tipo === "inscripcion" ? nombreClubDe(s) : "propuesta");
+      if (vistos.has(clave)) return false;
+      vistos.add(clave);
+      return true;
+    })
+    .slice(0, 6)
+    .map((s) => {
+      const tab = s.tipo === "inscripcion" ? "incorporaciones" : "propuestas";
+      return {
+        tipo: s.tipo === "inscripcion" ? "Persona" : "Propuesta",
+        titulo: s.nombre || s.email,
+        detalle: `${s.tipo === "inscripcion" ? nombreClubDe(s) : "Propuso «" + (s.nombreClub || "") + "»"} · ${s.estado}`,
+        accion: () => {
+          abrirTab(tab);
+          $("buscar-" + tab).value = s.email || s.nombre || "";
+          renderListaSolicitudes();
+        }
+      };
+    });
+  return [...clubes, ...personas];
+}
+
+function pintarResultadosBuscador() {
+  resultadosBuscador = calcularResultados(buscadorInput.value);
+  indiceBuscador = 0;
+  if (!resultadosBuscador.length) {
+    buscadorResultados.innerHTML = '<li class="buscador__vacio">No encontramos nada con eso.</li>';
+    return;
+  }
+  buscadorResultados.innerHTML = resultadosBuscador.map((r, i) => `
+    <li><button type="button" class="buscador__item ${i === 0 ? "activo" : ""}" data-i="${i}">
+      <span class="buscador__tipo">${esc(r.tipo)}</span>
+      ${r.color ? `<span class="buscador__punto" style="background:${r.color}"></span>` : ""}
+      <span class="buscador__titulo">${esc(r.titulo)}</span>
+      ${r.detalle ? `<span class="buscador__detalle">${esc(r.detalle)}</span>` : ""}
+    </button></li>`).join("");
+}
+
+function elegirResultado(i) {
+  const r = resultadosBuscador[i];
+  if (!r) return;
+  buscador.close();
+  r.accion();
+}
+buscadorInput.addEventListener("input", pintarResultadosBuscador);
+buscadorResultados.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-i]");
+  if (b) elegirResultado(Number(b.dataset.i));
+});
+buscadorInput.addEventListener("keydown", (e) => {
+  const items = buscadorResultados.querySelectorAll("[data-i]");
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!items.length) return;
+    indiceBuscador = (indiceBuscador + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+    items.forEach((it, i) => it.classList.toggle("activo", i === indiceBuscador));
+    items[indiceBuscador].scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    elegirResultado(indiceBuscador);
   }
 });

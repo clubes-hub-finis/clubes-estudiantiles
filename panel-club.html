@@ -8,12 +8,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css" />
 <link rel="stylesheet" href="panel.css" />
+<link rel="stylesheet" href="panel-noche.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
-<body class="panel-body">
+<body class="panel-body panel-noche">
 
 <!-- LOGIN -->
 <div class="login-card" id="pantalla-login" style="display:none">
+  <p class="login-card__marca">Clubes<span>Estudiantiles</span></p>
   <h2>Panel de encargados</h2>
   <p>Ingresa con la cuenta de Google que está registrada como encargada de tu club.</p>
   <button class="btn btn--primary btn--block" type="button" id="btn-login-google" style="margin:22px 0 10px;">Entrar con Google</button>
@@ -23,6 +25,7 @@
 
 <!-- SIN CLUBES -->
 <div class="login-card" id="pantalla-sin-clubes" style="display:none">
+  <p class="login-card__marca">Clubes<span>Estudiantiles</span></p>
   <h2>No encontramos tu club</h2>
   <p>La cuenta <strong id="sin-clubes-email"></strong> no está registrada como encargada de ningún club.</p>
   <p>Si eres encargado, pide a la Dirección de Asuntos Estudiantiles que registre este correo en tu club.</p>
@@ -33,53 +36,99 @@
 <div class="login-card" id="pantalla-cargando"><p>Cargando…</p></div>
 
 <!-- PANEL -->
-<div class="admin-wrap" id="pantalla-panel" style="display:none">
+<div class="mesa" id="pantalla-panel" style="display:none">
+
+  <!-- BARRA LATERAL -->
+  <aside class="mesa__lateral">
+    <a class="mesa__marca" href="index.html">Clubes<span>Estudiantiles</span></a>
+    <div class="mesa__club" id="mesa-club">
+      <span class="mesa__club-mono" id="lateral-mono" aria-hidden="true"></span>
+      <div class="mesa__club-texto">
+        <span class="mesa__club-nombre" id="lateral-nombre"></span>
+        <div class="mesa__club-selector" id="selector-wrap" style="display:none">
+          <label class="visualmente-oculto" for="select-club">Cambiar de club</label>
+          <select id="select-club"></select>
+        </div>
+      </div>
+    </div>
+    <nav class="admin-tabs mesa__nav" id="tabs" aria-label="Secciones del club">
+      <button class="mesa__tab activo" type="button" data-tab="inicio">Inicio</button>
+      <button class="mesa__tab" type="button" data-tab="miembros">Miembros</button>
+      <button class="mesa__tab" type="button" data-tab="solicitudes">Solicitudes <span class="mesa__cuenta" data-cuenta="solicitudes" hidden></span></button>
+      <button class="mesa__tab" type="button" data-tab="mailing">Correo</button>
+      <button class="mesa__tab" type="button" data-tab="espacios">Espacios</button>
+      <button class="mesa__tab" type="button" data-tab="finanzas">Caja</button>
+      <button class="mesa__tab" type="button" data-tab="datos">Página del club</button>
+    </nav>
+    <div class="mesa__usuario">
+      <span class="mesa__avatar" id="avatar-usuario" aria-hidden="true">E</span>
+      <div class="mesa__usuario-texto">
+        <span class="mesa__usuario-nombre" id="usuario-actual"></span>
+        <span class="mesa__usuario-links"><a href="index.html">Ver sitio</a> · <button class="btn-link" type="button" id="btn-logout">Cerrar sesión</button></span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="mesa__contenido">
 
   <div class="banner-espejo" id="banner-espejo" style="display:none">
     <span><strong>Modo espejo.</strong> Estás viendo exactamente el panel que ve el encargado de este club, con tus permisos de administrador.</span>
     <a href="admin.html">Volver al admin</a>
   </div>
 
-  <div class="admin-header">
-    <h1>Panel del club</h1>
-    <div class="admin-header__usuario">
-      <span id="usuario-actual"></span>
-      <a class="btn btn--ghost btn--sm" href="index.html">Ver sitio</a>
-      <button class="btn btn--ghost btn--sm" type="button" id="btn-logout">Cerrar sesión</button>
+  <div class="enc-cabecera" id="enc-cabecera">
+    <span class="enc-cabecera__deco" id="cabecera-deco" aria-hidden="true"></span>
+    <div class="enc-cabecera__fila">
+      <div>
+        <span class="enc-modo" id="enc-modo">Encargado</span>
+        <h1 id="club-nombre"></h1>
+        <p id="club-subtitulo"></p>
+        <div class="enc-resumen" id="club-resumen"></div>
+      </div>
+      <button class="interruptor" type="button" role="switch" aria-checked="true" id="btn-inscripciones">
+        <span class="interruptor__pista" aria-hidden="true"><span class="interruptor__bola"></span></span>
+        <span id="txt-inscripciones">Inscripciones abiertas</span>
+      </button>
     </div>
-  </div>
-
-  <div class="form enc-selector" id="selector-wrap" style="display:none">
-    <label>Club
-      <select id="select-club"></select>
-    </label>
-  </div>
-
-  <div class="enc-cabecera">
-    <span class="enc-modo" id="enc-modo">Encargado</span>
-    <h2 id="club-nombre"></h2>
-    <p id="club-subtitulo"></p>
-    <div class="enc-resumen" id="club-resumen"></div>
     <div class="enc-acciones">
-      <button class="btn btn--primary btn--sm" type="button" id="btn-inscripciones">Pausar inscripciones</button>
-      <button class="btn btn--ghost btn--sm" type="button" id="btn-excel">Descargar Excel de miembros</button>
+      <button class="btn btn--primary btn--sm" type="button" id="btn-copiar-link">Copiar link del club</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-excel">Excel de miembros</button>
       <button class="btn btn--ghost btn--sm" type="button" id="btn-copiar">Copiar correos</button>
       <button class="btn btn--ghost btn--sm" type="button" id="btn-abrir-espacio">Solicitar un espacio</button>
     </div>
   </div>
   <p class="form__estado" id="estado-general" style="margin-bottom:16px;"></p>
 
-  <div class="admin-tabs" id="tabs">
-    <button class="filtro-chip activo" data-tab="miembros">Miembros</button>
-    <button class="filtro-chip" data-tab="solicitudes">Solicitudes</button>
-    <button class="filtro-chip" data-tab="mailing">Mailing</button>
-    <button class="filtro-chip" data-tab="espacios">Espacios</button>
-    <button class="filtro-chip" data-tab="finanzas">Finanzas</button>
-    <button class="filtro-chip" data-tab="datos">Datos del club</button>
-  </div>
+  <!-- INICIO -->
+  <section class="admin-panel activo" id="tab-inicio">
+    <div class="inicio-grid inicio-grid--club">
+      <div class="inicio-columna">
+        <div class="tarjeta">
+          <div class="tarjeta__cabeza"><h2>Quieren unirse</h2><span class="tarjeta__meta" id="inicio-pend-meta"></span></div>
+          <div id="inicio-pendientes"></div>
+        </div>
+        <div class="tarjeta">
+          <div class="tarjeta__cabeza"><h2>Correo rápido</h2></div>
+          <p class="tarjeta__nota" style="margin-top:0">Elige una plantilla: se abre la pestaña Correo con el texto listo para ajustar, la vista previa y la confirmación de siempre.</p>
+          <div class="plantillas" id="plantillas"></div>
+        </div>
+      </div>
+      <div class="inicio-columna">
+        <div class="tarjeta tarjeta--oscura" id="inicio-reserva"></div>
+        <div class="tarjeta">
+          <div class="tarjeta__cabeza"><h2>Caja del club</h2><button class="btn-link" type="button" data-ir="finanzas">Ver todo →</button></div>
+          <div id="inicio-caja"></div>
+        </div>
+        <div class="tarjeta">
+          <div class="tarjeta__cabeza"><h2>Últimos en sumarse</h2><button class="btn-link" type="button" data-ir="miembros">Ver todos →</button></div>
+          <ul class="lista-simple" id="inicio-recientes"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- MIEMBROS -->
-  <section class="admin-panel activo" id="tab-miembros">
+  <section class="admin-panel" id="tab-miembros">
     <div class="fila-botones" style="justify-content:space-between; margin-bottom:14px;">
       <h2 style="margin:0">Miembros</h2>
       <button class="btn btn--primary btn--sm" type="button" id="btn-toggle-miembro">+ Agregar miembro manualmente</button>
@@ -101,6 +150,7 @@
       <p class="form__estado" data-estado></p>
     </form>
 
+    <input class="filtro-buscar" type="search" id="buscar-miembros" placeholder="Buscar por nombre, correo o teléfono…" aria-label="Buscar miembros" />
     <div id="lista-miembros"></div>
   </section>
 
@@ -108,6 +158,7 @@
   <section class="admin-panel" id="tab-solicitudes">
     <h2>Solicitudes pendientes</h2>
     <p class="ayuda">Personas que se inscribieron desde el sitio. Al aprobarlas pasan a la lista de miembros.</p>
+    <input class="filtro-buscar" type="search" id="buscar-solicitudes" placeholder="Buscar por nombre o correo…" aria-label="Buscar solicitudes" />
     <div class="lista-solicitudes" id="lista-pendientes"></div>
     <h3 class="enc-seccion-titulo">Historial</h3>
     <div class="lista-solicitudes" id="lista-historial"></div>
@@ -204,6 +255,7 @@
       <p class="form__estado" data-estado></p>
     </form>
   </section>
+  </main>
 </div>
 
 <!-- MODAL SOLICITAR ESPACIO -->

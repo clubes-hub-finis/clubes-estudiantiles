@@ -216,3 +216,92 @@ export async function llamarAppsScript(accion, datos = {}, user = null) {
   }
   return resultado;
 }
+/* ============================================================
+   COLOR Y MONOGRAMA DE UN CLUB (los usan el sitio y los paneles)
+   ============================================================ */
+// Paleta SECUNDARIA de marca — solo para distinguir categorías/facultades.
+export const PALETA_CATEGORIAS = [
+  "#1357f3", "#2f8fd6", "#157579", "#3ba659",
+  "#b9950a", "#d6489e", "#ff6c3d", "#e70d63", "#6d42c6"
+];
+export function colorParaCategoria(categoria) {
+  if (!categoria) return "var(--accent)";
+  let hash = 0;
+  for (let i = 0; i < categoria.length; i++) hash += categoria.charCodeAt(i);
+  return PALETA_CATEGORIAS[hash % PALETA_CATEGORIAS.length];
+}
+
+// Monograma del club: "Club de Debate" -> "CD", "Robótica" -> "Ro"
+export function monograma(nombre) {
+  const palabras = String(nombre || "").trim().split(/\s+/).filter((p) => p.length > 2);
+  if (palabras.length >= 2) return (palabras[0][0] + palabras[1][0]).toUpperCase();
+  const unica = (palabras[0] || String(nombre || "?")).slice(0, 2);
+  return unica.charAt(0).toUpperCase() + unica.slice(1).toLowerCase();
+}
+
+/* ============================================================
+   DIÁLOGOS Y AVISOS PROPIOS (reemplazan alert, confirm y prompt)
+   No congelan la página, se ven con la marca y se cierran con Escape.
+   ============================================================ */
+function crearDialogo({ titulo, mensaje, aceptar, cancelar, peligro, conTexto, valor, placeholder }) {
+  const d = document.createElement("dialog");
+  d.className = "dialogo";
+  d.innerHTML = `
+    <form method="dialog" class="dialogo__caja">
+      ${titulo ? `<h2 class="dialogo__titulo">${esc(titulo)}</h2>` : ""}
+      ${mensaje ? `<p class="dialogo__mensaje">${esc(mensaje)}</p>` : ""}
+      ${conTexto ? `<textarea class="dialogo__texto" rows="3" placeholder="${esc(placeholder || "")}">${esc(valor || "")}</textarea>` : ""}
+      <div class="dialogo__botones">
+        ${cancelar === false ? "" : `<button class="btn btn--ghost btn--sm" value="cancelar" type="submit">${esc(cancelar || "Cancelar")}</button>`}
+        <button class="btn btn--sm ${peligro ? "btn--peligro" : "btn--primary"}" value="aceptar" type="submit">${esc(aceptar || "Aceptar")}</button>
+      </div>
+    </form>`;
+  document.body.appendChild(d);
+  return d;
+}
+
+function abrirDialogo(opciones) {
+  return new Promise((resolver) => {
+    const d = crearDialogo(opciones);
+    d.addEventListener("close", () => {
+      const ok = d.returnValue === "aceptar";
+      const texto = d.querySelector(".dialogo__texto");
+      resolver({ ok, texto: texto ? texto.value : "" });
+      d.remove();
+    });
+    d.showModal();
+    const foco = d.querySelector(".dialogo__texto") || d.querySelector('[value="aceptar"]');
+    if (foco) foco.focus();
+  });
+}
+
+// await confirmar({ titulo, mensaje, aceptar: "Borrar", peligro: true }) -> true / false
+export async function confirmar(opciones) {
+  const r = await abrirDialogo(opciones);
+  return r.ok;
+}
+
+// await pedirTexto({ titulo, mensaje, valor }) -> texto escrito, o null si canceló
+export async function pedirTexto(opciones) {
+  const r = await abrirDialogo({ ...opciones, conTexto: true });
+  return r.ok ? r.texto : null;
+}
+
+// Aviso flotante que se va solo: avisar("Guardado", "ok") · avisar("Algo falló", "error")
+export function avisar(texto, tipo = "") {
+  let zona = document.getElementById("zona-avisos");
+  if (!zona) {
+    zona = document.createElement("div");
+    zona.id = "zona-avisos";
+    zona.className = "zona-avisos";
+    zona.setAttribute("role", "status");
+    zona.setAttribute("aria-live", "polite");
+    document.body.appendChild(zona);
+  }
+  const el = document.createElement("div");
+  el.className = "aviso" + (tipo ? " aviso--" + tipo : "");
+  el.textContent = texto;
+  zona.appendChild(el);
+  setTimeout(() => el.classList.add("aviso--saliendo"), 5200);
+  setTimeout(() => el.remove(), 5600);
+}

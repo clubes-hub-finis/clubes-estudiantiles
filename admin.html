@@ -8,11 +8,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css" />
 <link rel="stylesheet" href="panel.css" />
+<link rel="stylesheet" href="panel-noche.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
-<body class="panel-body">
+<body class="panel-body panel-noche">
 
 <div class="login-card" id="login-panel">
+  <p class="login-card__marca">Clubes<span>Estudiantiles</span></p>
   <h2>Acceso admin</h2>
   <button class="btn btn--primary btn--block" type="button" id="btn-login-google" style="margin:22px 0 4px;">
     Entrar con Google
@@ -28,29 +30,84 @@
   <a class="btn-link" href="index.html" style="display:inline-block; margin-top:14px;">← Volver al sitio</a>
 </div>
 
-<div class="admin-wrap" id="admin-panel-completo" style="display:none">
-  <div class="admin-header">
-    <h1>Panel de administración</h1>
-    <div class="admin-header__usuario">
-      <span id="usuario-actual"></span>
-      <a class="btn btn--ghost btn--sm" href="index.html">Ver sitio</a>
-      <button class="btn btn--ghost btn--sm" id="btn-logout">Cerrar sesión</button>
-    </div>
-  </div>
+<div class="mesa" id="admin-panel-completo" style="display:none">
 
-  <div class="admin-tabs">
-    <button class="filtro-chip activo" data-tab="clubes">Clubes</button>
-    <button class="filtro-chip" data-tab="encargado">Vista encargado</button>
-    <button class="filtro-chip" data-tab="propuestas">Propuestas de club</button>
-    <button class="filtro-chip" data-tab="incorporaciones">Incorporaciones</button>
-    <button class="filtro-chip" data-tab="espacios">Espacios</button>
-    <button class="filtro-chip" data-tab="formulario">Formulario "Crear club"</button>
-    <button class="filtro-chip" data-tab="portada">Portada</button>
-    <button class="filtro-chip" data-tab="pruebas">Zona de pruebas</button>
-  </div>
+  <!-- BARRA LATERAL -->
+  <aside class="mesa__lateral">
+    <a class="mesa__marca" href="index.html">Clubes<span>Estudiantiles</span></a>
+    <p class="mesa__rol">Administración</p>
+    <nav class="admin-tabs mesa__nav" aria-label="Secciones del admin">
+      <button class="mesa__tab activo" type="button" data-tab="inicio">Inicio</button>
+      <button class="mesa__tab" type="button" data-tab="clubes">Clubes</button>
+      <button class="mesa__tab" type="button" data-tab="encargado">Vista encargado</button>
+      <button class="mesa__tab" type="button" data-tab="propuestas">Propuestas <span class="mesa__cuenta" data-cuenta="propuestas" hidden></span></button>
+      <button class="mesa__tab" type="button" data-tab="incorporaciones">Incorporaciones <span class="mesa__cuenta" data-cuenta="incorporaciones" hidden></span></button>
+      <button class="mesa__tab" type="button" data-tab="espacios">Espacios <span class="mesa__cuenta" data-cuenta="espacios" hidden></span></button>
+      <button class="mesa__tab" type="button" data-tab="formulario">Formulario</button>
+      <button class="mesa__tab" type="button" data-tab="portada">Portada</button>
+      <button class="mesa__tab" type="button" data-tab="pruebas">Zona de pruebas</button>
+    </nav>
+    <div class="mesa__usuario">
+      <span class="mesa__avatar" id="avatar-usuario" aria-hidden="true">A</span>
+      <div class="mesa__usuario-texto">
+        <span class="mesa__usuario-nombre" id="usuario-actual"></span>
+        <span class="mesa__usuario-links"><a href="index.html">Ver sitio</a> · <button class="btn-link" type="button" id="btn-logout">Cerrar sesión</button></span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="mesa__contenido">
+  <header class="mesa__cabecera">
+    <div>
+      <p class="mesa__fecha" id="fecha-hoy"></p>
+      <h1 id="titulo-seccion">Inicio</h1>
+    </div>
+    <button class="mesa__buscar" type="button" id="btn-buscar" aria-keyshortcuts="Control+K">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3 3"/></svg>
+      <span>Buscar club, persona o solicitud…</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+  </header>
+
+  <!-- TAB INICIO -->
+  <section class="admin-panel activo" id="tab-inicio">
+    <div class="cifras-panel" id="inicio-cifras"></div>
+
+    <div class="inicio-grid">
+      <div class="tarjeta tarjeta--bandeja">
+        <div class="tarjeta__cabeza">
+          <h2>Para resolver</h2>
+          <span class="tarjeta__meta" id="bandeja-meta"></span>
+        </div>
+        <div id="bandeja-lista"></div>
+      </div>
+
+      <div class="inicio-columna">
+        <div class="tarjeta tarjeta--oscura">
+          <div class="tarjeta__cabeza"><h2>Actividad reciente</h2></div>
+          <ul class="feed" id="feed-reciente"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="tarjeta" style="margin-bottom:20px">
+      <div class="tarjeta__cabeza"><h2>Espacios esta semana</h2></div>
+      <div class="semana" id="semana-espacios"></div>
+      <p class="tarjeta__nota"><span class="semana__muestra semana__muestra--pendiente"></span> Por aprobar <span class="semana__muestra"></span> Aprobado</p>
+    </div>
+
+    <div class="tarjeta tarjeta--tabla">
+      <div class="tarjeta__cabeza">
+        <h2>Los clubes de un vistazo</h2>
+        <span class="leyenda"><span class="leyenda__punto leyenda__punto--ok"></span> Funcionando <span class="leyenda__punto leyenda__punto--atento"></span> Atento <span class="leyenda__punto leyenda__punto--alerta"></span> Revisar</span>
+      </div>
+      <p class="ayuda" style="margin:0 22px 12px;">«Atento» = sin miembros o con inscripciones pausadas. «Revisar» = sin correo de encargado. Haz clic en un club para abrir su panel.</p>
+      <div class="tabla-wrap tabla-wrap--plana" id="vistazo-clubes"></div>
+    </div>
+  </section>
 
   <!-- TAB CLUBES -->
-  <section class="admin-panel activo" id="tab-clubes">
+  <section class="admin-panel" id="tab-clubes">
     <h2>Agregar / editar club</h2>
     <form id="form-club" class="form panel-card" style="max-width:520px; margin-bottom:36px;">
       <input type="hidden" name="id" />
@@ -100,6 +157,7 @@
   <!-- TAB PROPUESTAS -->
   <section class="admin-panel" id="tab-propuestas">
     <h2>Propuestas de nuevo club</h2>
+    <input class="filtro-buscar" type="search" id="buscar-propuestas" placeholder="Filtrar por nombre, correo o club…" aria-label="Filtrar propuestas" />
     <div class="lista-solicitudes" id="lista-propuestas"></div>
   </section>
 
@@ -107,6 +165,7 @@
   <section class="admin-panel" id="tab-incorporaciones">
     <h2>Incorporaciones a clubes</h2>
     <p class="ayuda">Todas las inscripciones de todos los clubes. Para inscribir a alguien a mano, abre el panel del club (Vista encargado → Miembros).</p>
+    <input class="filtro-buscar" type="search" id="buscar-incorporaciones" placeholder="Filtrar por nombre, correo o club…" aria-label="Filtrar incorporaciones" />
     <div class="lista-solicitudes" id="lista-incorporaciones"></div>
   </section>
 
@@ -230,7 +289,17 @@
       <li>Al terminar, borra las inscripciones de prueba. El club queda listo para la próxima vez.</li>
     </ol>
   </section>
+  </main>
 </div>
+
+<!-- BUSCADOR (Ctrl + K) -->
+<dialog class="dialogo dialogo--buscador" id="buscador">
+  <div class="buscador">
+    <input type="search" id="buscador-input" placeholder="Busca un club, una persona o un correo…" aria-label="Buscar" autocomplete="off" />
+    <ul class="buscador__resultados" id="buscador-resultados"></ul>
+    <p class="buscador__ayuda">↑ ↓ para moverte · Enter para abrir · Esc para cerrar</p>
+  </div>
+</dialog>
 
 <script type="module" src="admin.js"></script>
 </body>

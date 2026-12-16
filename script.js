@@ -14,7 +14,7 @@ import {
   signOut,
   esEmailAdmin
 } from "./firebase-config.js";
-import { esc, llamarAppsScript } from "./comun.js";
+import { esc, llamarAppsScript, colorParaCategoria, monograma } from "./comun.js";
 
 let todosLosClubes = []; // incluye el club de pruebas (para saber quién es encargado)
 let clubes = [];         // los que se muestran
@@ -34,25 +34,7 @@ if (MODO_PRUEBA) {
   document.body.appendChild(avisoPrueba);
 }
 
-// Paleta SECUNDARIA de marca — solo para distinguir categorías/facultades.
-const PALETA_CATEGORIAS = [
-  "#1357f3", "#2f8fd6", "#157579", "#3ba659",
-  "#b9950a", "#d6489e", "#ff6c3d", "#e70d63", "#6d42c6"
-];
-function colorParaCategoria(categoria) {
-  if (!categoria) return "var(--accent)";
-  let hash = 0;
-  for (let i = 0; i < categoria.length; i++) hash += categoria.charCodeAt(i);
-  return PALETA_CATEGORIAS[hash % PALETA_CATEGORIAS.length];
-}
-
-// Monograma del club: "Club de Debate" -> "CD", "Robótica" -> "Ro"
-function monograma(nombre) {
-  const palabras = String(nombre || "").trim().split(/\s+/).filter((p) => p.length > 2);
-  if (palabras.length >= 2) return (palabras[0][0] + palabras[1][0]).toUpperCase();
-  const unica = (palabras[0] || String(nombre || "?")).slice(0, 2);
-  return unica.charAt(0).toUpperCase() + unica.slice(1).toLowerCase();
-}
+// Color por categoría y monograma: vienen de comun.js (los comparten los paneles)
 
 // Aviso flotante (para el login)
 function aviso(texto, tipo = "info") {
@@ -610,3 +592,16 @@ formCrearClub.addEventListener("submit", async (e) => {
     btnEnviar.disabled = false;
   }
 });
+// Link directo a un club (lo copia el encargado desde su panel): index.html?club=ID abre su ficha
+{
+  const clubPedido = new URLSearchParams(location.search).get("club");
+  if (clubPedido) {
+    clubesListos.then(() => {
+      const c = clubes.find((x) => x.id === clubPedido);
+      if (c) {
+        document.getElementById("clubes").scrollIntoView();
+        abrirModal(c);
+      }
+    });
+  }
+}
