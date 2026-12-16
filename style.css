@@ -1,0 +1,803 @@
+/* ============================================================
+   TOKENS
+   Primarios: blanco, negro, gris, cian (marca institucional)
+   Secundarios: SOLO para distinguir las áreas / categorías de clubes
+   ============================================================ */
+   :root {
+    --brand-blanco: #ffffff;
+    --brand-negro: #0d0f10;
+    --brand-gris: #5d636a;
+    --brand-gris-claro: #e6e8ea;
+    --brand-cian: #00adef;
+    --brand-cian-ink: #01202c;  /* texto oscuro sobre cian */
+    --accent-ink: #006f9b;      /* cian oscuro para texto sobre fondo claro (contraste AA) */
+  
+    --sec-azul: #1357f3;
+    --sec-celeste: #2f8fd6;
+    --sec-teal: #157579;
+    --sec-verde: #3ba659;
+    --sec-amarillo: #b9950a;
+    --sec-rosa: #d6489e;
+    --sec-naranja: #ff6c3d;
+    --sec-rubine: #e70d63;
+    --sec-morado: #6d42c6;
+  
+    --bg: #ffffff;
+    --bg-alt: #f4f5f6;
+    --surface: #ffffff;
+    --border: var(--brand-gris-claro);
+  
+    --text: var(--brand-negro);
+    --text-dim: var(--brand-gris);
+  
+    --accent: var(--brand-cian);
+    --accent-soft: rgba(0, 173, 239, 0.10);
+  
+    --font-display: "Fraunces", Georgia, serif;
+    --font-body: "Work Sans", system-ui, sans-serif;
+  
+    --radius: 16px;
+    --maxw: 1120px;
+    --nav-h: 66px;
+  
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  
+    --shadow-sm: 0 1px 2px rgba(13, 15, 16, 0.05);
+    --shadow-lg: 0 30px 70px -20px rgba(13, 15, 16, 0.35);
+  }
+  
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h) + 8px); }
+  
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--text);
+    font-family: var(--font-body);
+    line-height: 1.6;
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  
+  a { color: inherit; }
+  img { max-width: 100%; display: block; }
+  h1, h2, h3 { text-wrap: balance; margin: 0; }
+  p { text-wrap: pretty; }
+  
+  /* ============================================================
+     NAV — translúcido, el contenido se desliza por debajo
+     ============================================================ */
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--nav-h);
+    padding: 0 32px;
+    background: rgba(13, 15, 16, 0.88);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .nav__brand {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.2rem;
+    letter-spacing: -0.015em;
+    color: #fff;
+    text-decoration: none;
+  }
+  .nav__brand span { color: var(--accent); }
+  .nav__links { display: flex; align-items: center; gap: 4px; }
+  .nav__links a {
+    text-decoration: none;
+    color: rgba(255, 255, 255, 0.74);
+    font-size: 0.92rem;
+    font-weight: 500;
+    padding: 8px 14px;
+    border-radius: 999px;
+    transition: color 160ms ease, background-color 160ms ease;
+  }
+  .nav__links a.nav__cta {
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    margin-left: 6px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .nav__links a:hover { color: #fff; background: rgba(255, 255, 255, 0.09); }
+    .nav__links a.nav__cta:hover { border-color: #fff; }
+  }
+  
+  /* ============================================================
+     BOTONES
+     ============================================================ */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 13px 26px;
+    border-radius: 999px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-family: var(--font-body);
+    line-height: 1.2;
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      box-shadow 200ms ease;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn--primary {
+    background: var(--brand-cian);
+    color: var(--brand-cian-ink);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+  .btn--secundario {
+    background: #fff;
+    border-color: var(--brand-cian);
+    color: var(--brand-cian-ink);
+  }
+  .btn--ghost {
+    background: #fff;
+    border-color: var(--border);
+    color: var(--text);
+  }
+  .btn--ghost-oscuro {
+    background: transparent;
+    border-color: rgba(13, 15, 16, 0.2);
+    color: var(--brand-negro);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn--primary:hover { background: #1ab9f7; box-shadow: 0 10px 24px -8px rgba(0, 173, 239, 0.55); }
+    .btn--secundario:hover { background: var(--accent-soft); }
+    .btn--ghost:hover { border-color: #c4cad0; background: var(--bg-alt); }
+    .btn--ghost-oscuro:hover { border-color: var(--brand-negro); }
+  }
+  .btn--sm { padding: 9px 18px; font-size: 0.85rem; }
+  .btn--block { display: flex; width: 100%; text-align: center; }
+  
+  /* ============================================================
+     SECCIONES
+     (la regla genérica la usa también el panel admin)
+     ============================================================ */
+  section { max-width: var(--maxw); margin: 0 auto; padding: 60px 32px; }
+  
+  /* ============================================================
+     HERO — claro por defecto; con foto de portada pasa a oscuro
+     ============================================================ */
+  .hero {
+    position: relative;
+    max-width: none;
+    margin: 0;
+    padding: 84px 32px 96px;
+    background-color: var(--bg);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .hero__inner {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    align-items: center;
+    gap: 40px;
+    max-width: var(--maxw);
+    margin: 0 auto;
+  }
+  .hero__panel { max-width: 600px; }
+  .hero__title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2.7rem, 6.2vw, 5rem);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    color: var(--brand-negro);
+    margin-bottom: 26px;
+    font-optical-sizing: auto;
+  }
+  .hero__subtitle {
+    color: var(--text-dim);
+    max-width: 44ch;
+    font-size: 1.12rem;
+    line-height: 1.6;
+    margin: 0 0 36px;
+  }
+  .hero__acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+  
+  /* tarjetas reales de clubes apiladas a la derecha */
+  .hero__tiles { position: relative; height: 430px; min-width: 0; }
+  .hero__tiles::before {
+    content: "";
+    position: absolute;
+    inset: 4% 2% 2% 6%;
+    border-radius: 50%;
+    background: var(--accent-soft);
+  }
+  .hero-tile {
+    --cat-color: var(--accent);
+    --r: 0deg;
+    --d: 0ms;
+    position: absolute;
+    width: 224px;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    background: #fff;
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+    box-shadow: 0 28px 50px -22px rgba(13, 15, 16, 0.4), 0 0 0 1px rgba(13, 15, 16, 0.06);
+    transform: rotate(var(--r));
+    transition: transform 280ms var(--ease-out), box-shadow 280ms var(--ease-out);
+    animation: tile-in 700ms var(--ease-out) var(--d) backwards;
+  }
+  .hero-tile:nth-child(1) { left: 4%;  top: 0%;  --r: -5deg; --d: 120ms; z-index: 1; }
+  .hero-tile:nth-child(2) { left: 50%; top: 10%; --r: 4deg;  --d: 240ms; z-index: 2; }
+  .hero-tile:nth-child(3) { left: 8%;  top: 56%; --r: -2deg; --d: 360ms; z-index: 3; }
+  .hero-tile__top {
+    display: block;
+    position: relative;
+    height: 122px;
+    background: var(--cat-color);
+    overflow: hidden;
+  }
+  .hero-tile__top::before {
+    content: "";
+    position: absolute;
+    width: 150px; height: 150px;
+    border-radius: 50%;
+    right: -44px; top: -64px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .hero-tile__mono {
+    position: absolute;
+    display: block;
+    left: 16px; bottom: -10px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 4rem;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: rgba(255, 255, 255, 0.96);
+  }
+  .hero-tile__info { display: block; padding: 13px 16px 16px; }
+  .hero-tile__nombre {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.08rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+  .hero-tile__cat { display: block; margin-top: 3px; font-size: 0.8rem; color: var(--text-dim); }
+  @media (hover: hover) and (pointer: fine) {
+    .hero-tile:hover {
+      transform: rotate(var(--r)) translateY(-8px);
+      box-shadow: 0 36px 60px -22px rgba(13, 15, 16, 0.5), 0 0 0 1px rgba(13, 15, 16, 0.06);
+    }
+  }
+  @keyframes tile-in {
+    from { opacity: 0; transform: translateY(28px) rotate(calc(var(--r) - 5deg)); }
+  }
+  @keyframes subir {
+    from { opacity: 0; transform: translateY(10px); }
+  }
+  .hero__panel > * { animation: subir 560ms var(--ease-out) backwards; }
+  .hero__panel > :nth-child(2) { animation-delay: 70ms; }
+  .hero__panel > :nth-child(3) { animation-delay: 140ms; }
+  
+  /* —— modo con foto de portada (configurable desde el admin) —— */
+  .hero.hero--foto {
+    background-size: cover;
+    background-position: center;
+    border-bottom: 0;
+  }
+  .hero.hero--foto::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.72));
+  }
+  .hero.hero--foto .hero__inner { grid-template-columns: 1fr; }
+  .hero.hero--foto .hero__tiles { display: none; }
+  .hero.hero--foto .hero__panel {
+    background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    border-radius: 24px;
+    padding: 40px 36px;
+    justify-self: start;
+  }
+  .hero.hero--foto .hero__title { color: #fff; }
+  .hero.hero--foto .hero__subtitle { color: rgba(255, 255, 255, 0.78); }
+  .hero.hero--foto .btn--ghost-oscuro { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+  
+  /* ============================================================
+     CLUBES
+     ============================================================ */
+  .clubes {
+    max-width: none;
+    padding: 80px 32px 96px;
+    background: var(--bg-alt);
+  }
+  .clubes > * { max-width: var(--maxw); margin-left: auto; margin-right: auto; }
+  
+  .section__head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-bottom: 28px;
+  }
+  .section__head h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2rem, 4vw, 3rem);
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    color: var(--brand-negro);
+  }
+  .section__meta { margin: 0; color: var(--text-dim); font-size: 0.95rem; }
+  .section__meta:empty { display: none; }
+  
+  .clubes__filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 32px; }
+  .filtro-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text-dim);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 0.86rem;
+    font-weight: 500;
+    font-family: var(--font-body);
+    cursor: pointer;
+    transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  }
+  .filtro-chip:active { transform: scale(0.97); }
+  .filtro-chip__punto { width: 8px; height: 8px; border-radius: 50%; background: var(--cat-color, var(--brand-negro)); flex-shrink: 0; }
+  @media (hover: hover) and (pointer: fine) {
+    .filtro-chip:hover { border-color: #c4cad0; color: var(--text); }
+  }
+  .filtro-chip.activo { background: var(--brand-negro); border-color: var(--brand-negro); color: #fff; }
+  
+  .clubes__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 22px;
+  }
+  .clubes__vacio { color: var(--text-dim); grid-column: 1 / -1; margin: 0; }
+  
+  /* —— tarjeta de club: bloque de color de su área + monograma —— */
+  .club-card {
+    --cat-color: var(--accent);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
+  }
+  .club-card__media {
+    position: relative;
+    height: 150px;
+    background: var(--cat-color);
+    overflow: hidden;
+  }
+  .club-card__media::before {
+    content: "";
+    position: absolute;
+    width: 220px; height: 220px;
+    border-radius: 50%;
+    right: -64px; top: -96px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .club-card__imagen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .club-card__media:has(.club-card__imagen)::before { display: none; }
+  .club-card__mono {
+    position: absolute;
+    left: 20px; bottom: -14px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 5.6rem;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: rgba(255, 255, 255, 0.96);
+    transition: transform 320ms var(--ease-out);
+  }
+  .club-card__categoria {
+    position: absolute;
+    top: 14px; left: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px 5px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.95);
+    color: var(--brand-negro);
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .club-card__categoria::before {
+    content: "";
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--cat-color);
+  }
+  .club-card__body { display: flex; flex-direction: column; flex: 1; padding: 20px 22px 20px; }
+  .club-card__nombre {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.35rem;
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+    color: var(--brand-negro);
+  }
+  .club-card__descripcion {
+    color: var(--text-dim);
+    font-size: 0.93rem;
+    line-height: 1.55;
+    margin: 0 0 20px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .club-card__cta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--brand-negro);
+  }
+  .club-card__flecha {
+    display: grid;
+    place-items: center;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: var(--bg-alt);
+    transition: background-color 200ms ease, color 200ms ease, transform 260ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .club-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 22px 40px -18px color-mix(in srgb, var(--cat-color) 55%, rgba(13, 15, 16, 0.5)), 0 0 0 1px rgba(13, 15, 16, 0.04);
+    }
+    .club-card:hover .club-card__mono { transform: translateX(5px); }
+    .club-card:hover .club-card__flecha { background: var(--brand-negro); color: #fff; transform: translateX(3px); }
+  }
+  .club-card:active { transform: scale(0.985); }
+  .club-card:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+  
+  /* ============================================================
+     MODALES — centrados en escritorio, hoja desde abajo en móvil
+     Transiciones (no keyframes): se pueden interrumpir a mitad de camino
+     ============================================================ */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(13, 15, 16, 0.5);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 160ms ease-out, visibility 0s linear 160ms;
+  }
+  .modal-overlay.abierto {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 200ms ease-out, visibility 0s;
+  }
+  .modal {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #fff;
+    border-radius: 22px;
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+    transition: transform 160ms ease-out, opacity 140ms ease-out;
+  }
+  .modal-overlay.abierto .modal {
+    opacity: 1;
+    transform: none;
+    transition: transform 320ms var(--ease-out), opacity 220ms ease-out;
+  }
+  .modal__cerrar {
+    position: absolute;
+    top: 14px; right: 14px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 34px; height: 34px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 0;
+    border-radius: 50%;
+    color: var(--brand-negro);
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(13, 15, 16, 0.18);
+    transition: transform 160ms var(--ease-out), background-color 160ms ease;
+  }
+  .modal__cerrar:active { transform: scale(0.92); }
+  @media (hover: hover) and (pointer: fine) {
+    .modal__cerrar:hover { background: #fff; transform: scale(1.06); }
+  }
+  
+  .modal__banner {
+    --cat-color: var(--accent);
+    position: relative;
+    height: 160px;
+    background: var(--cat-color);
+    overflow: hidden;
+  }
+  .modal__banner::before {
+    content: "";
+    position: absolute;
+    width: 260px; height: 260px;
+    border-radius: 50%;
+    right: -70px; top: -120px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .modal__banner.sin-banner { display: none; }
+  .modal__imagen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .modal__mono {
+    position: absolute;
+    left: 28px; bottom: -18px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 6.4rem;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: rgba(255, 255, 255, 0.96);
+  }
+  .modal__banner.con-imagen::before, .modal__banner.con-imagen .modal__mono { display: none; }
+  
+  .modal__cuerpo { padding: 26px 30px 30px; }
+  .modal__cuerpo--solo { padding-top: 40px; }
+  .modal__categoria {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 12px 4px 9px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+  }
+  .modal__categoria::before {
+    content: "";
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .modal__titulo {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.9rem;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    margin-bottom: 12px;
+    color: var(--brand-negro);
+  }
+  .modal__descripcion { color: var(--text-dim); margin: 0 0 20px; line-height: 1.6; }
+  .modal__encargado {
+    color: var(--text-dim);
+    font-size: 0.88rem;
+    margin: -6px 0 20px;
+    padding-left: 12px;
+    border-left: 2px solid var(--border);
+  }
+  .modal__acciones { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+  .modal__acciones:empty { display: none; }
+  #form-inscripcion { margin-top: 20px; }
+  
+  /* ============================================================
+     FORMULARIOS
+     ============================================================ */
+  .form { display: flex; flex-direction: column; gap: 16px; }
+  .form label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--text-dim);
+  }
+  .form input[type="text"],
+  .form input[type="email"],
+  .form input[type="password"],
+  .form input[type="tel"],
+  .form input[type="url"],
+  .form select,
+  .form textarea {
+    background: #fff;
+    border: 1px solid #d3d8dc;
+    border-radius: 10px;
+    padding: 11px 14px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 1rem;
+    resize: vertical;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .form input:focus, .form select:focus, .form textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0, 173, 239, 0.18);
+  }
+  .form button { margin-top: 6px; }
+  .form__estado { font-size: 0.88rem; min-height: 1.2em; margin: 0; }
+  .form__estado.ok { color: #1a8f4f; }
+  .form__estado.error { color: var(--sec-rubine); }
+  
+  /* checkbox de campos dinámicos configurados desde el admin */
+  .form__checkbox {
+    flex-direction: row !important;
+    align-items: center;
+    gap: 10px !important;
+    color: var(--text) !important;
+    font-size: 0.92rem !important;
+  }
+  .form__checkbox input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand-cian); }
+  
+  /* ============================================================
+     CIERRE OSCURO — crear club + footer
+     ============================================================ */
+  #crear-club {
+    max-width: none;
+    margin: 0;
+    padding: 104px 32px;
+    background: var(--brand-negro);
+    background-image: radial-gradient(48% 70% at 50% 0%, rgba(0, 173, 239, 0.14), transparent 70%);
+  }
+  .cta-oscura__inner { max-width: 680px; margin: 0 auto; text-align: center; }
+  .cta-oscura__inner h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2rem, 4vw, 3rem);
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    color: #fff;
+    margin-bottom: 16px;
+  }
+  .cta-oscura__inner > p { color: rgba(255, 255, 255, 0.72); font-size: 1.04rem; margin: 0 auto 32px; max-width: 52ch; }
+  
+  .footer {
+    max-width: none;
+    margin: 0;
+    padding: 26px 32px 40px;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 0.85rem;
+    background: var(--brand-negro);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .footer p { margin: 0; }
+  
+  .requisitos-intro { color: rgba(255, 255, 255, 0.72); font-size: 0.95rem; max-width: 52ch; margin: 0 auto 24px; }
+  .requisitos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    text-align: left;
+    margin: 8px 0 36px;
+  }
+  .requisito-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 16px 18px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+  .requisito-card__check {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px; height: 22px;
+    margin-top: 1px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--brand-cian-ink);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  
+  /* ============================================================
+     ACCESIBILIDAD
+     ============================================================ */
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .form input:focus-visible, .form select:focus-visible, .form textarea:focus-visible { outline: none; }
+  
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .hero__panel > *, .hero-tile { animation: none; }
+    .modal, .modal-overlay.abierto .modal { transform: none; }
+    .btn:active, .filtro-chip:active, .club-card:active { transform: none; }
+    .club-card:hover, .hero-tile:hover { transform: none; }
+    .club-card:hover .club-card__mono, .club-card:hover .club-card__flecha { transform: none; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .nav { background: var(--brand-negro); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .modal-overlay { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  }
+  
+  /* ============================================================
+     RESPONSIVE
+     ============================================================ */
+  @media (max-width: 900px) {
+    .hero__inner { grid-template-columns: 1fr; }
+    .hero__tiles { display: none; }
+  }
+  @media (max-width: 640px) {
+    .nav { padding: 0 18px; }
+    .nav__links a { padding: 8px 10px; font-size: 0.86rem; }
+    .nav__links a.nav__cta { margin-left: 0; }
+    .hero { padding: 56px 20px 64px; }
+    .hero.hero--foto .hero__panel { padding: 28px 22px; }
+    .clubes { padding: 56px 20px 64px; }
+    #crear-club { padding: 72px 20px; }
+    .clubes__grid { grid-template-columns: 1fr; }
+  
+    /* hoja desde abajo: entra y sale por el mismo camino */
+    .modal-overlay { align-items: flex-end; padding: 0; }
+    .modal {
+      max-width: none;
+      max-height: 92dvh;
+      border-radius: 24px 24px 0 0;
+      opacity: 1;
+      transform: translateY(100%);
+      transition: transform 240ms var(--ease-out);
+    }
+    .modal-overlay.abierto .modal { transform: none; transition: transform 400ms var(--ease-drawer); }
+    .modal__cuerpo { padding: 24px 22px 28px; }
+  }
+  @media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+    .modal { transform: none; opacity: 0; transition: opacity 160ms ease; }
+    .modal-overlay.abierto .modal { opacity: 1; transition: opacity 200ms ease; }
+  }

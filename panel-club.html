@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Panel del club — Red de Clubes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="panel.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body class="panel-body">
+
+<!-- LOGIN -->
+<div class="login-card" id="pantalla-login" style="display:none">
+  <h2>Panel de encargados</h2>
+  <p>Ingresa con la cuenta de Google que está registrada como encargada de tu club.</p>
+  <button class="btn btn--primary btn--block" type="button" id="btn-login-google" style="margin:22px 0 10px;">Entrar con Google</button>
+  <p class="form__estado" id="estado-login"></p>
+  <a class="btn-link" href="index.html">← Volver al sitio</a>
+</div>
+
+<!-- SIN CLUBES -->
+<div class="login-card" id="pantalla-sin-clubes" style="display:none">
+  <h2>No encontramos tu club</h2>
+  <p>La cuenta <strong id="sin-clubes-email"></strong> no está registrada como encargada de ningún club.</p>
+  <p>Si eres encargado, pide a la Dirección de Asuntos Estudiantiles que registre este correo en tu club.</p>
+  <button class="btn btn--ghost btn--block" type="button" id="btn-salir-sin" style="margin-top:18px;">Probar con otra cuenta</button>
+</div>
+
+<!-- CARGANDO -->
+<div class="login-card" id="pantalla-cargando"><p>Cargando…</p></div>
+
+<!-- PANEL -->
+<div class="admin-wrap" id="pantalla-panel" style="display:none">
+
+  <div class="banner-espejo" id="banner-espejo" style="display:none">
+    <span><strong>Modo espejo.</strong> Estás viendo exactamente el panel que ve el encargado de este club, con tus permisos de administrador.</span>
+    <a href="admin.html">Volver al admin</a>
+  </div>
+
+  <div class="admin-header">
+    <h1>Panel del club</h1>
+    <div class="admin-header__usuario">
+      <span id="usuario-actual"></span>
+      <a class="btn btn--ghost btn--sm" href="index.html">Ver sitio</a>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-logout">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <div class="form enc-selector" id="selector-wrap" style="display:none">
+    <label>Club
+      <select id="select-club"></select>
+    </label>
+  </div>
+
+  <div class="enc-cabecera">
+    <span class="enc-modo" id="enc-modo">Encargado</span>
+    <h2 id="club-nombre"></h2>
+    <p id="club-subtitulo"></p>
+    <div class="enc-resumen" id="club-resumen"></div>
+    <div class="enc-acciones">
+      <button class="btn btn--primary btn--sm" type="button" id="btn-inscripciones">Pausar inscripciones</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-excel">Descargar Excel de miembros</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-copiar">Copiar correos</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-abrir-espacio">Solicitar un espacio</button>
+    </div>
+  </div>
+  <p class="form__estado" id="estado-general" style="margin-bottom:16px;"></p>
+
+  <div class="admin-tabs" id="tabs">
+    <button class="filtro-chip activo" data-tab="miembros">Miembros</button>
+    <button class="filtro-chip" data-tab="solicitudes">Solicitudes</button>
+    <button class="filtro-chip" data-tab="mailing">Mailing</button>
+    <button class="filtro-chip" data-tab="espacios">Espacios</button>
+    <button class="filtro-chip" data-tab="finanzas">Finanzas</button>
+    <button class="filtro-chip" data-tab="datos">Datos del club</button>
+  </div>
+
+  <!-- MIEMBROS -->
+  <section class="admin-panel activo" id="tab-miembros">
+    <div class="fila-botones" style="justify-content:space-between; margin-bottom:14px;">
+      <h2 style="margin:0">Miembros</h2>
+      <button class="btn btn--primary btn--sm" type="button" id="btn-toggle-miembro">+ Agregar miembro manualmente</button>
+    </div>
+
+    <form id="form-miembro" class="form panel-card" style="display:none">
+      <h3>Inscribir a alguien manualmente</h3>
+      <p class="ayuda" style="margin:0">Queda aprobado de inmediato, sin pasar por el formulario público. No se le envía correo.</p>
+      <div class="form-grid">
+        <label>Nombre completo <input type="text" name="nombre" required /></label>
+        <label>Correo <input type="email" name="email" required /></label>
+        <label>Teléfono / WhatsApp <input type="tel" name="telefono" /></label>
+      </div>
+      <label>Nota interna (opcional) <input type="text" name="mensaje" placeholder="Ej: se inscribió en la feria de clubes" /></label>
+      <div class="fila-botones">
+        <button class="btn btn--primary btn--sm" type="submit">Agregar al club</button>
+        <button class="btn btn--ghost btn--sm" type="button" id="btn-cancelar-miembro">Cancelar</button>
+      </div>
+      <p class="form__estado" data-estado></p>
+    </form>
+
+    <div id="lista-miembros"></div>
+  </section>
+
+  <!-- SOLICITUDES -->
+  <section class="admin-panel" id="tab-solicitudes">
+    <h2>Solicitudes pendientes</h2>
+    <p class="ayuda">Personas que se inscribieron desde el sitio. Al aprobarlas pasan a la lista de miembros.</p>
+    <div class="lista-solicitudes" id="lista-pendientes"></div>
+    <h3 class="enc-seccion-titulo">Historial</h3>
+    <div class="lista-solicitudes" id="lista-historial"></div>
+  </section>
+
+  <!-- MAILING -->
+  <section class="admin-panel" id="tab-mailing">
+    <h2>Enviar un correo a los miembros</h2>
+    <p class="ayuda">Escribe a la izquierda y mira a la derecha cómo le va a llegar a cada persona. Los destinatarios van en copia oculta.</p>
+    <div class="mailing-grid">
+      <form id="form-mailing" class="form panel-card" style="margin:0">
+        <label>Asunto <input type="text" name="asunto" maxlength="150" required placeholder="Ej: Primera reunión del semestre" /></label>
+        <label>Mensaje
+          <textarea name="mensaje" rows="10" required placeholder="Escribe tu mensaje. Deja una línea en blanco para separar párrafos. Los links se vuelven clickeables."></textarea>
+        </label>
+        <div>
+          <p style="margin:0 0 8px; font-size:0.84rem; font-weight:500; color:var(--text-dim);">Destinatarios</p>
+          <div class="radio-fila">
+            <label><input type="radio" name="modoDest" value="todos" checked /> Todos los miembros</label>
+            <label><input type="radio" name="modoDest" value="elegir" /> Elegir personas</label>
+          </div>
+        </div>
+        <div class="destinatarios-lista" id="destinatarios-lista" style="display:none"></div>
+        <div class="fila-botones">
+          <button class="btn btn--primary btn--sm" type="submit" id="btn-enviar-mailing">Enviar</button>
+          <button class="btn btn--ghost btn--sm" type="button" id="btn-mailing-prueba">Enviarme una prueba</button>
+        </div>
+        <p class="form__estado" id="estado-mailing"></p>
+        <div id="historial-mailing"></div>
+      </form>
+
+      <div class="mail-preview-wrap">
+        <div class="mail-preview-bar" id="mail-preview-bar"></div>
+        <iframe class="mail-preview" id="mail-preview" title="Vista previa del correo" sandbox></iframe>
+      </div>
+    </div>
+  </section>
+
+  <!-- ESPACIOS -->
+  <section class="admin-panel" id="tab-espacios">
+    <h2>Espacios disponibles</h2>
+    <p class="ayuda">Pide un espacio para una actividad del club. La solicitud le llega al administrador y a ti te llega una copia por correo.</p>
+    <div class="espacios-grid" id="espacios-grid"></div>
+    <h3 class="enc-seccion-titulo">Solicitudes de este club</h3>
+    <div class="lista-solicitudes" id="lista-sol-espacio"></div>
+  </section>
+
+  <!-- FINANZAS -->
+  <section class="admin-panel" id="tab-finanzas">
+    <div class="fila-botones" style="justify-content:space-between; margin-bottom:14px;">
+      <h2 style="margin:0">Finanzas del club</h2>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-excel-finanzas">Descargar Excel</button>
+    </div>
+    <div class="fin-resumen" id="fin-resumen"></div>
+
+    <form id="form-movimiento" class="form panel-card">
+      <h3>Registrar ingreso o egreso</h3>
+      <div class="form-grid">
+        <label>Tipo
+          <select name="tipo">
+            <option value="ingreso">Ingreso</option>
+            <option value="egreso">Egreso</option>
+          </select>
+        </label>
+        <label>Monto (CLP) <input type="number" name="monto" min="1" step="1" required placeholder="Ej: 15000" /></label>
+        <label>Fecha <input type="date" name="fecha" required /></label>
+      </div>
+      <label>Concepto <input type="text" name="concepto" maxlength="200" required placeholder="Ej: Compra de materiales para el taller" /></label>
+      <label>Comprobante (foto o PDF, opcional)
+        <input type="file" name="comprobante" id="input-comprobante" accept="image/*,application/pdf" />
+      </label>
+      <button class="btn btn--primary btn--sm" type="submit" style="align-self:flex-start;">Guardar movimiento</button>
+      <p class="form__estado" data-estado></p>
+    </form>
+
+    <div id="lista-movimientos"></div>
+  </section>
+
+  <!-- DATOS DEL CLUB -->
+  <section class="admin-panel" id="tab-datos">
+    <h2>Datos públicos del club</h2>
+    <p class="ayuda">Esto es lo que ven los estudiantes en el sitio. El nombre, la categoría y el encargado los cambia la administración.</p>
+    <form id="form-datos" class="form panel-card" style="max-width:560px">
+      <label>Foto del club
+        <input type="file" id="input-imagen-club" accept="image/*" />
+      </label>
+      <img id="preview-imagen-club" style="display:none; max-width:220px; border-radius:12px;" alt="Vista previa" />
+      <button class="btn-link" type="button" id="btn-quitar-imagen" style="display:none; align-self:flex-start;">Quitar foto</button>
+      <label>Descripción <textarea name="descripcion" rows="4"></textarea></label>
+      <label>Link de WhatsApp <input type="url" name="whatsapp" placeholder="https://chat.whatsapp.com/..." /></label>
+      <label>Otro link (opcional) <input type="url" name="otroLink" /></label>
+      <label>Etiqueta del otro link <input type="text" name="otroLinkLabel" placeholder="Ej: Instagram" /></label>
+      <button class="btn btn--primary btn--sm" type="submit" style="align-self:flex-start;">Guardar cambios</button>
+      <p class="form__estado" data-estado></p>
+    </form>
+  </section>
+</div>
+
+<!-- MODAL SOLICITAR ESPACIO -->
+<div class="modal-overlay" id="modal-espacio" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-espacio">
+    <button class="modal__cerrar" type="button" id="cerrar-modal-espacio" aria-label="Cerrar">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg>
+    </button>
+    <div class="modal__cuerpo modal__cuerpo--solo">
+      <h3 class="modal__titulo" id="titulo-espacio">Solicitar un espacio</h3>
+      <p class="modal__descripcion">Te llegará una copia de la solicitud a tu correo. La administración te responderá por ahí.</p>
+      <form id="form-espacio" class="form">
+        <label>Espacio <select name="espacioId" id="select-espacio" required></select></label>
+        <p class="ayuda" id="detalle-espacio" style="margin:-6px 0 0; font-size:0.84rem;"></p>
+        <label>Fecha <input type="date" name="fecha" required /></label>
+        <div class="form-grid">
+          <label>Desde <input type="time" name="horaInicio" required /></label>
+          <label>Hasta <input type="time" name="horaFin" required /></label>
+        </div>
+        <label>Asistentes aproximados <input type="number" name="asistentes" min="1" step="1" /></label>
+        <label>¿Para qué lo necesitan? <textarea name="motivo" rows="3" required></textarea></label>
+        <button class="btn btn--primary btn--block" type="submit">Enviar solicitud</button>
+        <p class="form__estado" data-estado></p>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="panel-club.js"></script>
+</body>
+</html>

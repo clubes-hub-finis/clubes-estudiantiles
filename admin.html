@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Admin — Red de Clubes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="panel.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body class="panel-body">
+
+<div class="login-card" id="login-panel">
+  <h2>Acceso admin</h2>
+  <button class="btn btn--primary btn--block" type="button" id="btn-login-google" style="margin:22px 0 4px;">
+    Entrar con Google
+  </button>
+  <p style="font-size:0.82rem; margin:18px 0 12px;">o con email y contraseña</p>
+  <form id="form-login" class="form">
+    <label>Email <input type="email" name="email" required /></label>
+    <label>Contraseña <input type="password" name="password" required /></label>
+    <button class="btn btn--ghost" type="submit">Entrar</button>
+    <button class="btn-link" type="button" id="btn-olvide">¿Olvidaste tu contraseña?</button>
+    <p class="form__estado" data-estado></p>
+  </form>
+  <a class="btn-link" href="index.html" style="display:inline-block; margin-top:14px;">← Volver al sitio</a>
+</div>
+
+<div class="admin-wrap" id="admin-panel-completo" style="display:none">
+  <div class="admin-header">
+    <h1>Panel de administración</h1>
+    <div class="admin-header__usuario">
+      <span id="usuario-actual"></span>
+      <a class="btn btn--ghost btn--sm" href="index.html">Ver sitio</a>
+      <button class="btn btn--ghost btn--sm" id="btn-logout">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <div class="admin-tabs">
+    <button class="filtro-chip activo" data-tab="clubes">Clubes</button>
+    <button class="filtro-chip" data-tab="encargado">Vista encargado</button>
+    <button class="filtro-chip" data-tab="propuestas">Propuestas de club</button>
+    <button class="filtro-chip" data-tab="incorporaciones">Incorporaciones</button>
+    <button class="filtro-chip" data-tab="espacios">Espacios</button>
+    <button class="filtro-chip" data-tab="formulario">Formulario "Crear club"</button>
+    <button class="filtro-chip" data-tab="portada">Portada</button>
+    <button class="filtro-chip" data-tab="pruebas">Zona de pruebas</button>
+  </div>
+
+  <!-- TAB CLUBES -->
+  <section class="admin-panel activo" id="tab-clubes">
+    <h2>Agregar / editar club</h2>
+    <form id="form-club" class="form panel-card" style="max-width:520px; margin-bottom:36px;">
+      <input type="hidden" name="id" />
+      <label>Nombre <input type="text" name="nombre" required /></label>
+      <label>Categoría <input type="text" name="categoria" placeholder="Ej: Deporte, Arte, Tecnología" /></label>
+      <label>Nombre del encargado <input type="text" name="encargadoNombre" placeholder="Ej: Juan Pérez" /></label>
+      <label>Correo Google del encargado (con este correo entra a su panel)
+        <input type="email" name="encargadoEmail" placeholder="encargado@uft.cl" />
+      </label>
+      <label>Foto del club (opcional)
+        <input type="file" id="input-imagen-club" accept="image/*" />
+      </label>
+      <img id="preview-imagen-club" style="display:none; max-width:180px; border-radius:12px; margin-top:4px;" alt="Vista previa" />
+      <input type="hidden" name="imagenUrl" />
+      <label>Descripción <textarea name="descripcion" rows="3"></textarea></label>
+      <label>Link de WhatsApp <input type="url" name="whatsapp" placeholder="https://chat.whatsapp.com/..." /></label>
+      <label>Otro link (opcional) <input type="url" name="otroLink" /></label>
+      <label>Etiqueta del otro link <input type="text" name="otroLinkLabel" placeholder="Ej: Instagram, Sitio web" /></label>
+      <div class="fila-botones">
+        <button class="btn btn--primary" type="submit">Guardar club</button>
+        <button class="btn btn--ghost" type="button" id="btn-cancelar-edicion" style="display:none">Cancelar edición</button>
+      </div>
+      <p class="form__estado" data-estado></p>
+    </form>
+
+    <h2>Clubes existentes</h2>
+    <div class="lista-clubes-admin" id="lista-clubes"></div>
+  </section>
+
+  <!-- TAB VISTA ENCARGADO (espejo) -->
+  <section class="admin-panel" id="tab-encargado">
+    <h2>Ver el panel exactamente como el encargado</h2>
+    <p class="ayuda">
+      Se abre el mismo panel que usa el encargado (no una copia): miembros, inscripción manual, solicitudes,
+      mailing con vista previa, espacios, finanzas y datos del club. Todo lo que hagas ahí es real.
+    </p>
+    <div class="form enc-selector">
+      <label>Club
+        <select id="select-club-encargado"></select>
+      </label>
+    </div>
+    <div class="fila-botones">
+      <button class="btn btn--primary btn--sm" type="button" id="btn-abrir-panel">Abrir panel del club</button>
+    </div>
+  </section>
+
+  <!-- TAB PROPUESTAS -->
+  <section class="admin-panel" id="tab-propuestas">
+    <h2>Propuestas de nuevo club</h2>
+    <div class="lista-solicitudes" id="lista-propuestas"></div>
+  </section>
+
+  <!-- TAB INCORPORACIONES -->
+  <section class="admin-panel" id="tab-incorporaciones">
+    <h2>Incorporaciones a clubes</h2>
+    <p class="ayuda">Todas las inscripciones de todos los clubes. Para inscribir a alguien a mano, abre el panel del club (Vista encargado → Miembros).</p>
+    <div class="lista-solicitudes" id="lista-incorporaciones"></div>
+  </section>
+
+  <!-- TAB ESPACIOS -->
+  <section class="admin-panel" id="tab-espacios">
+    <h2>Espacios disponibles</h2>
+    <p class="ayuda">Los encargados ven esta lista en su panel y pueden pedir un espacio. Cada solicitud te llega por correo, con copia al encargado que la pidió.</p>
+    <form id="form-espacio" class="form panel-card" style="max-width:560px;">
+      <input type="hidden" name="id" />
+      <label>Nombre del espacio <input type="text" name="nombre" required placeholder="Ej: Sala multiuso DAE" /></label>
+      <div class="form-grid">
+        <label>Ubicación <input type="text" name="ubicacion" placeholder="Ej: Edificio A, piso 2" /></label>
+        <label>Capacidad (personas) <input type="number" name="capacidad" min="0" step="1" /></label>
+      </div>
+      <label>Descripción o condiciones <textarea name="descripcion" rows="2" placeholder="Ej: Disponible de lunes a viernes, 9:00 a 19:00"></textarea></label>
+      <label class="form__checkbox"><input type="checkbox" name="activo" checked /> Disponible para solicitar</label>
+      <div class="fila-botones">
+        <button class="btn btn--primary btn--sm" type="submit">Guardar espacio</button>
+        <button class="btn btn--ghost btn--sm" type="button" id="btn-cancelar-espacio" style="display:none">Cancelar edición</button>
+      </div>
+      <p class="form__estado" data-estado></p>
+    </form>
+    <div class="lista-campos" id="lista-espacios" style="margin-bottom:34px;"></div>
+
+    <h2>Solicitudes de espacio</h2>
+    <div class="admin-tabs" id="filtro-sol-espacio" style="margin-bottom:16px;">
+      <button class="filtro-chip activo" data-filtro="pendiente">Pendientes</button>
+      <button class="filtro-chip" data-filtro="aprobado">Aprobadas</button>
+      <button class="filtro-chip" data-filtro="rechazado">Rechazadas</button>
+      <button class="filtro-chip" data-filtro="todas">Todas</button>
+    </div>
+    <p class="form__estado" id="estado-sol-espacio"></p>
+    <div class="lista-solicitudes" id="lista-sol-espacio"></div>
+  </section>
+
+  <!-- TAB FORMULARIO "CREAR CLUB" -->
+  <section class="admin-panel" id="tab-formulario">
+    <h2>Bases o requisitos para postular</h2>
+    <p class="ayuda">
+      Este texto aparece en la sección "¿Tienes una idea de club?" de la página principal.
+      Escribe una frase de introducción (opcional) y luego cada requisito en una línea nueva
+      empezando con un guion "-"; cada uno se mostrará como una tarjeta con un check. Déjalo
+      vacío si no quieres mostrar nada.
+    </p>
+    <form id="form-bases" class="form" style="max-width:560px; margin-bottom:36px;">
+      <label>Texto de bases / requisitos
+        <textarea name="bases" rows="6" placeholder="Ej: Requisitos para postular a un club...&#10;- Tener al menos 2 integrantes&#10;- Presentar una idea de actividades"></textarea>
+      </label>
+      <button class="btn btn--primary btn--sm" type="submit" style="align-self:flex-start;">Guardar bases</button>
+      <p class="form__estado" data-estado></p>
+    </form>
+
+    <h2>Campos del formulario "Crear o postular un club"</h2>
+    <p class="ayuda">
+      Estos son los campos EXTRA que verá la persona al postular un club (además de nombre, email, teléfono y nombre del club, que siempre están fijos).
+    </p>
+    <form id="form-campo" class="form-inline-row" style="margin: 18px 0 28px;">
+      <label>Etiqueta del campo
+        <input type="text" name="etiqueta" placeholder="Ej: ¿Cuántos integrantes tiene?" required />
+      </label>
+      <label>Tipo
+        <select name="tipo">
+          <option value="texto">Texto</option>
+          <option value="checkbox">Checkbox (sí/no)</option>
+        </select>
+      </label>
+      <label style="flex:0 0 auto; flex-direction:row; align-items:center; gap:8px;">
+        <input type="checkbox" name="requerido" style="width:18px;height:18px;" /> Obligatorio
+      </label>
+      <button class="btn btn--primary btn--sm" type="submit">Agregar campo</button>
+    </form>
+
+    <div class="lista-campos" id="lista-campos"></div>
+  </section>
+
+  <!-- TAB PORTADA -->
+  <section class="admin-panel" id="tab-portada">
+    <h2>Foto de fondo del hero (portada)</h2>
+    <p class="ayuda">
+      Esta foto aparece de fondo en la primera sección de la página principal, con el texto flotando encima en una caja tipo vidrio. Si no subes ninguna, se queda el fondo claro con las tarjetas de clubes.
+    </p>
+    <label style="display:block; max-width:400px; margin: 18px 0 6px;">
+      Elegir foto
+      <input type="file" id="input-imagen-hero" accept="image/*" />
+    </label>
+    <img id="preview-imagen-hero" style="display:none; max-width:100%; border-radius:12px; margin:10px 0;" alt="Vista previa de portada" />
+    <div class="fila-botones">
+      <button class="btn btn--primary btn--sm" type="button" id="btn-guardar-portada">Guardar portada</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-quitar-portada">Quitar foto</button>
+    </div>
+    <p class="form__estado" data-estado id="estado-portada"></p>
+  </section>
+
+  <!-- TAB ZONA DE PRUEBAS -->
+  <section class="admin-panel" id="tab-pruebas">
+    <h2>Zona de pruebas</h2>
+    <p class="ayuda">
+      Un club oculto para probar inscripciones, aprobaciones, mailing, espacios y finanzas sin que nadie lo vea.
+      No aparece en la página pública, salvo que la abras con el botón "Abrir sitio en modo prueba".
+      Los correos de prueba llegan a tu propio email.
+    </p>
+    <div class="item-admin" style="margin:18px 0;">
+      <div id="pruebas-estado"></div>
+    </div>
+    <div class="fila-botones">
+      <button class="btn btn--primary btn--sm" type="button" id="btn-pruebas-crear">Crear club de pruebas</button>
+      <a class="btn btn--primary btn--sm" href="index.html?prueba=1" target="_blank" rel="noopener" id="btn-pruebas-sitio">Abrir sitio en modo prueba</a>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-pruebas-encargado">Abrir panel del club de pruebas</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-pruebas-inscripciones">Simular 3 inscripciones</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-pruebas-correo">Enviar correo de prueba</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="btn-pruebas-limpiar">Borrar inscripciones de prueba</button>
+    </div>
+    <p class="form__estado" id="estado-pruebas" style="margin-top:12px;"></p>
+
+    <h3 class="enc-seccion-titulo">Cómo probar el flujo completo</h3>
+    <ol class="pruebas-pasos">
+      <li>Crea el club de pruebas. Quedas tú como encargado.</li>
+      <li>Abre el sitio en modo prueba, entra al club e inscríbete. Así pruebas el formulario y los correos reales.</li>
+      <li>Abre el panel del club: aprueba, agrega a alguien a mano, envía un mailing (mira la vista previa), pide un espacio y registra un gasto con comprobante.</li>
+      <li>Vuelve a la pestaña Espacios de este admin y aprueba o rechaza la solicitud: te llega el aviso.</li>
+      <li>Al terminar, borra las inscripciones de prueba. El club queda listo para la próxima vez.</li>
+    </ol>
+  </section>
+</div>
+
+<script type="module" src="admin.js"></script>
+</body>
+</html>

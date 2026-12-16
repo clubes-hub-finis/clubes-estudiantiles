@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Red de Clubes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- NAV -->
+  <header class="nav">
+    <a class="nav__brand" href="#hero">Clubes<span>Estudiantiles</span></a>
+    <nav class="nav__links" aria-label="Principal">
+      <a href="#clubes">Clubes</a>
+      <a href="#" id="btn-ingresar" title="Ingresa con Google como encargado de club o administrador">Ingresar</a>
+      <a href="#crear-club" class="nav__cta">Crear un club</a>
+    </nav>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero" id="hero">
+    <div class="hero__inner">
+      <div class="hero__panel">
+        <h1 class="hero__title">Tu universidad tiene más de un camino.</h1>
+        <p class="hero__subtitle">
+          Descubre los clubes de la Finis, súmate al que te haga sentido y encuentra a tu gente desde el primer semestre.
+        </p>
+        <div class="hero__acciones">
+          <a href="#clubes" class="btn btn--primary">Ver los clubes</a>
+          <a href="#crear-club" class="btn btn--ghost-oscuro">Proponer un club</a>
+        </div>
+      </div>
+      <!-- tarjetas reales de clubes, las llena script.js -->
+      <div class="hero__tiles" id="hero-tiles"></div>
+    </div>
+  </section>
+
+  <!-- LISTADO DE CLUBES -->
+  <section class="clubes" id="clubes">
+    <div class="section__head">
+      <h2>Clubes activos</h2>
+      <p class="section__meta" id="clubes-count"></p>
+    </div>
+
+    <div class="clubes__filtros" id="filtros" role="group" aria-label="Filtrar por área"></div>
+
+    <div class="clubes__grid" id="clubes-grid">
+      <p class="clubes__vacio" id="clubes-vacio">Cargando clubes…</p>
+    </div>
+  </section>
+
+  <!-- MODAL DE CLUB (detalle + inscripción desplegable) -->
+  <div class="modal-overlay" id="modal-overlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+      <button class="modal__cerrar" id="modal-cerrar" aria-label="Cerrar">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+
+      <div class="modal__banner" id="modal-banner">
+        <img id="modal-imagen" class="modal__imagen" alt="" style="display:none;">
+        <span class="modal__mono" id="modal-mono" aria-hidden="true"></span>
+      </div>
+
+      <div class="modal__cuerpo">
+        <span class="modal__categoria" id="modal-categoria"></span>
+        <h3 class="modal__titulo" id="modal-titulo"></h3>
+        <p class="modal__descripcion" id="modal-descripcion"></p>
+        <p class="modal__encargado" id="modal-encargado" style="display:none;"></p>
+        <div class="modal__acciones" id="modal-acciones"></div>
+
+        <button type="button" class="btn btn--primary btn--block" id="btn-toggle-inscripcion">
+          Inscribirme a este club
+        </button>
+
+        <form id="form-inscripcion" class="form" style="display:none;">
+          <label>Nombre completo
+            <input type="text" name="nombre" required autocomplete="name" />
+          </label>
+          <label>Correo institucional
+            <input type="email" name="email" required autocomplete="email" />
+          </label>
+          <label>Teléfono / WhatsApp
+            <input type="tel" name="telefono" required autocomplete="tel" />
+          </label>
+          <label>Mensaje (opcional)
+            <textarea name="mensaje" rows="2"></textarea>
+          </label>
+          <button type="submit" class="btn btn--primary btn--block">Enviar solicitud</button>
+          <p class="form__estado" data-estado role="status"></p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PARA CREAR / POSTULAR UN CLUB (campos configurables desde admin) -->
+  <div class="modal-overlay" id="modal-crear-overlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="crear-titulo">
+      <button class="modal__cerrar" id="modal-crear-cerrar" aria-label="Cerrar">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+
+      <div class="modal__cuerpo modal__cuerpo--solo">
+        <h3 class="modal__titulo" id="crear-titulo">¿Quieres formar un club?</h3>
+        <p class="modal__descripcion">Cuéntanos tu idea y te contactamos.</p>
+
+        <form id="form-crear-club" class="form">
+          <label>Nombre completo
+            <input type="text" name="nombre" required autocomplete="name" />
+          </label>
+          <label>Correo institucional
+            <input type="email" name="email" required autocomplete="email" />
+          </label>
+          <label>Teléfono / WhatsApp
+            <input type="tel" name="telefono" required autocomplete="tel" />
+          </label>
+          <label>Nombre del club que quieres crear
+            <input type="text" name="nombreClub" required />
+          </label>
+
+          <!-- Aquí se insertan los campos que definiste en el admin (texto o checkbox) -->
+          <div id="crear-campos-extra"></div>
+
+          <label>Cuéntanos tu idea
+            <textarea name="mensaje" rows="3" required></textarea>
+          </label>
+          <button type="submit" class="btn btn--primary btn--block">Enviar propuesta</button>
+          <p class="form__estado" data-estado role="status"></p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- LLAMADO A CREAR UN CLUB -->
+  <section id="crear-club">
+    <div class="cta-oscura__inner">
+      <h2>¿Tienes una idea de club?</h2>
+      <p>
+        Si quieres armar tu propio club dentro de la red, cuéntanos de qué se trata y te contactamos para conversarlo.
+      </p>
+      <div class="requisitos-wrap" id="requisitos-wrap" style="display:none;">
+        <p class="requisitos-intro" id="requisitos-intro"></p>
+        <div class="requisitos-grid" id="requisitos-grid"></div>
+      </div>
+
+      <button type="button" class="btn btn--primary" id="btn-abrir-crear-club">Crear o postular un club</button>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>Dirección de Asuntos Estudiantiles y Vida Universitaria — Representación Estudiantil.</p>
+    <p style="margin-top:8px;"><a href="admin.html" style="color:rgba(255,255,255,0.35); font-size:0.78rem; text-decoration:none;">Acceso administración</a></p>
+  </footer>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>

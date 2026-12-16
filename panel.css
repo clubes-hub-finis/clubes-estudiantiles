@@ -1,0 +1,144 @@
+/* ============================================================
+   panel.css — estilos compartidos del panel admin y del panel del club
+   (se carga DESPUÉS de style.css)
+   ============================================================ */
+   :root { --font-mono: "IBM Plex Mono", ui-monospace, monospace; }
+
+   body.panel-body { background: var(--bg-alt); }
+   .admin-wrap { max-width: 980px; margin: 0 auto; padding: 44px 24px 100px; }
+   .admin-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 26px; }
+   .admin-header h1 { font-family: var(--font-display); font-size: 1.6rem; margin: 0; }
+   .admin-header__usuario { display: flex; align-items: center; gap: 12px; color: var(--text-dim); font-size: 0.88rem; }
+   .admin-tabs { display: flex; gap: 10px; margin-bottom: 28px; flex-wrap: wrap; }
+   .admin-panel { display: none; }
+   .admin-panel.activo { display: block; }
+   .admin-panel h2 { font-family: var(--font-display); font-size: 1.3rem; margin: 0 0 12px; }
+   .ayuda { color: var(--text-dim); font-size: 0.92rem; max-width: 62ch; margin: 0 0 18px; }
+   
+   /* secciones estándar de style.css no deben agregar padding dentro de los paneles */
+   .admin-wrap section { max-width: none; padding: 0; margin: 0; }
+   
+   .lista-clubes-admin, .lista-solicitudes, .lista-campos { display: flex; flex-direction: column; gap: 14px; }
+   .item-admin {
+     background: #fff; border: 1px solid var(--border); border-radius: 14px;
+     box-shadow: 0 1px 3px rgba(13,15,16,0.05);
+     padding: 18px 20px; display: flex; justify-content: space-between; gap: 16px; align-items: flex-start;
+   }
+   .item-admin p { margin: 0; }
+   .item-admin__acciones { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+   .item-admin__acciones button, .btn-mini {
+     border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer;
+     font-family: var(--font-body); font-size: 0.85rem; font-weight: 600;
+   }
+   .btn-mini:disabled, .item-admin__acciones button:disabled { opacity: 0.5; cursor: default; }
+   .btn-editar { background: var(--accent-soft); color: var(--brand-cian-ink); }
+   .btn-borrar, .btn-rechazar { background: rgba(231,13,99,0.10); color: var(--sec-rubine); }
+   .btn-aprobar { background: rgba(59,166,89,0.12); color: #1a8f4f; }
+   .btn-pdf { background: var(--brand-gris-claro); color: var(--text); }
+   .btn-ver-encargado { background: var(--brand-negro); color: #fff; }
+   .btn-baja { background: rgba(231,13,99,0.10); color: var(--sec-rubine); border: none; border-radius: 8px; padding: 6px 12px; cursor: pointer; font-family: var(--font-body); font-size: 0.8rem; font-weight: 600; }
+   
+   .etiqueta-estado { display: inline-block; font-size: 0.72rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.06em; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+   .estado-pendiente { background: rgba(185,149,10,0.15); color: var(--sec-amarillo); }
+   .estado-aprobado { background: rgba(59,166,89,0.12); color: #1a8f4f; }
+   .estado-rechazado { background: rgba(231,13,99,0.10); color: var(--sec-rubine); }
+   .estado-baja, .estado-cancelada { background: var(--brand-gris-claro); color: var(--brand-gris); }
+   .estado-manual { background: var(--accent-soft); color: var(--accent-ink); }
+   
+   /* —— login —— */
+   .login-card {
+     max-width: 400px; margin: 100px auto; text-align: center;
+     background: #fff; border: 1px solid var(--border);
+     box-shadow: 0 20px 60px rgba(13,15,16,0.12);
+     border-radius: var(--radius); padding: 40px 32px;
+   }
+   .login-card h2 { font-family: var(--font-display); margin-bottom: 10px; }
+   .login-card p { color: var(--text-dim); font-size: 0.92rem; }
+   .btn-link { background: none; border: none; color: var(--accent-ink); cursor: pointer; font-family: var(--font-body); font-size: 0.85rem; padding: 0; text-decoration: none; }
+   
+   /* —— cabecera del club —— */
+   .enc-selector { max-width: 420px; margin-bottom: 22px; }
+   .enc-cabecera { background: var(--brand-negro); color: #fff; border-radius: var(--radius); padding: 26px 28px; margin-bottom: 18px; }
+   .enc-modo { display: inline-block; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 10px; margin-bottom: 12px; }
+   .enc-cabecera h2 { font-family: var(--font-display); font-size: 1.7rem; margin: 0 0 6px; color: #fff; }
+   .enc-cabecera p { margin: 0; color: rgba(255,255,255,0.65); font-size: 0.9rem; }
+   .enc-resumen { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 18px; font-size: 0.92rem; }
+   .enc-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+   .enc-cabecera .btn--ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,0.3); }
+   .enc-seccion-titulo { font-family: var(--font-display); font-size: 1.2rem; margin: 30px 0 14px; }
+   
+   .banner-espejo {
+     display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+     background: rgba(185,149,10,0.14); color: #6b5606; border: 1px solid rgba(185,149,10,0.35);
+     border-radius: 12px; padding: 12px 16px; margin-bottom: 20px; font-size: 0.88rem;
+   }
+   .banner-espejo a { color: #6b5606; font-weight: 700; }
+   
+   /* —— tablas —— */
+   .tabla-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--border); border-radius: 14px; }
+   .tabla-miembros { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+   .tabla-miembros th { text-align: left; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; color: var(--text-dim); padding: 12px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+   .tabla-miembros td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+   .tabla-miembros tr:last-child td { border-bottom: none; }
+   .tabla-miembros a { color: var(--accent-ink); }
+   .tabla-miembros .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+   
+   /* —— tarjetas y formularios —— */
+   .panel-card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 22px; }
+   .panel-card h3 { font-family: var(--font-display); font-size: 1.1rem; margin: 0 0 14px; }
+   .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+   .form-inline-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+   .form-inline-row label { flex: 1; min-width: 160px; }
+   .form input[type="number"],
+   .form input[type="date"],
+   .form input[type="time"],
+   .form-inline-row input[type="text"],
+   .form-inline-row select {
+     background: #fff; border: 1px solid #d3d8dc; border-radius: 10px; padding: 11px 14px;
+     color: var(--text); font-family: var(--font-body); font-size: 1rem;
+   }
+   .form input[type="file"] { font-family: var(--font-body); font-size: 0.88rem; }
+   .form-inline-row label { display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; font-weight: 500; color: var(--text-dim); }
+   .fila-botones { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+   .pruebas-pasos { color: var(--text-dim); font-size: 0.92rem; line-height: 1.8; max-width: 62ch; padding-left: 20px; }
+   
+   /* —— mailing con vista previa —— */
+   .mailing-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 22px; align-items: start; }
+   .mail-preview-wrap { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; position: sticky; top: 16px; }
+   .mail-preview-bar { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 0.82rem; color: var(--text-dim); line-height: 1.5; }
+   .mail-preview-bar strong { color: var(--text); }
+   .mail-preview { display: block; width: 100%; height: 640px; border: 0; background: #f4f5f6; }
+   .radio-fila { display: flex; gap: 18px; flex-wrap: wrap; }
+   .radio-fila label { flex-direction: row !important; align-items: center; gap: 8px !important; color: var(--text) !important; font-size: 0.92rem !important; }
+   .destinatarios-lista { max-height: 230px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px 12px; background: #fff; }
+   .destinatarios-lista label { padding: 6px 0; border-bottom: 1px solid var(--border); }
+   .destinatarios-lista label:last-child { border-bottom: 0; }
+   .historial-mail { font-size: 0.86rem; color: var(--text-dim); }
+   .historial-mail li { margin-bottom: 4px; }
+   
+   /* —— finanzas —— */
+   .fin-resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 22px; }
+   .fin-card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
+   .fin-card__label { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+   .fin-card__valor { font-family: var(--font-display); font-size: 1.6rem; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+   .monto-ingreso { color: #1a8f4f; }
+   .monto-egreso { color: var(--sec-rubine); }
+   
+   /* —— espacios —— */
+   .espacios-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-bottom: 26px; }
+   .espacio-card { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+   .espacio-card h4 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; }
+   .espacio-card p { margin: 0; color: var(--text-dim); font-size: 0.86rem; }
+   .espacio-card .btn { margin-top: auto; align-self: flex-start; }
+   
+   @media (max-width: 860px) {
+     .mailing-grid { grid-template-columns: 1fr; }
+     .mail-preview-wrap { position: static; }
+     .mail-preview { height: 520px; }
+   }
+   @media (max-width: 640px) {
+     .item-admin { flex-direction: column; }
+     .item-admin__acciones { justify-content: flex-start; }
+     .fin-resumen { grid-template-columns: 1fr; }
+     .enc-cabecera { padding: 22px 20px; }
+   }

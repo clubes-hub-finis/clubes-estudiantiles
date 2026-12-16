@@ -1,0 +1,218 @@
+// ============================================================
+// comun.js — funciones compartidas por el sitio, el admin y el panel del club
+// ============================================================
+import { APPS_SCRIPT_URL } from "./firebase-config.js";
+
+// Escapa texto antes de meterlo en HTML
+export function esc(valor) {
+  return String(valor ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// Timestamp de Firestore -> "09-11-26 16:00"
+export function fechaTexto(fecha) {
+  if (!fecha || typeof fecha.toDate !== "function") return "";
+  return fecha.toDate().toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" });
+}
+
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+// "2026-11-16" -> "lunes 16 de noviembre de 2026"
+export function fechaLarga(iso) {
+  if (!iso) return "";
+  const [a, m, d] = String(iso).split("-").map(Number);
+  const f = new Date(a, m - 1, d);
+  if (isNaN(f.getTime())) return String(iso);
+  return `${DIAS[f.getDay()]} ${d} de ${MESES[m - 1]} de ${a}`;
+}
+
+// "2026-11-16" -> "16-11-2026"
+export function fechaCorta(iso) {
+  if (!iso) return "";
+  const [a, m, d] = String(iso).split("-");
+  return d && m && a ? `${d}-${m}-${a}` : String(iso);
+}
+
+export function hoyISO() {
+  const h = new Date();
+  return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}`;
+}
+
+export function formatoCLP(n) {
+  return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(Number(n) || 0);
+}
+
+export function primerNombre(nombre) {
+  return String(nombre || "").trim().split(/\s+/)[0] || "";
+}
+
+export function mostrarEstado(el, texto, tipo = "") {
+  if (!el) return;
+  el.className = "form__estado" + (tipo ? " " + tipo : "");
+  el.textContent = texto;
+}
+
+// Convierte una foto a Base64 achicándola (Firestore tiene límite de ~1MB por documento)
+export function redimensionarImagen(file, maxAncho = 800, calidad = 0.8) {
+  return new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxAncho) {
+          h = Math.round(h * (maxAncho / w));
+          w = maxAncho;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff"; // fondo blanco para PNG transparentes
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", calidad));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    lector.onerror = reject;
+    lector.readAsDataURL(file);
+  });
+}
+
+export function leerArchivo(file) {
+  return new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = (e) => resolve(e.target.result);
+    lector.onerror = reject;
+    lector.readAsDataURL(file);
+  });
+}
+
+// Comprobantes de finanzas: imágenes se comprimen, PDF se guarda tal cual (máx. 700 KB)
+const LIMITE_PDF = 700 * 1024;
+const LIMITE_BASE64 = 950000;
+export async function prepararComprobante(file) {
+  if (!file) return null;
+  let dataUrl;
+  let tipo;
+  if (file.type.startsWith("image/")) {
+    dataUrl = await redimensionarImagen(file, 1400, 0.72);
+    if (dataUrl.length > LIMITE_BASE64) dataUrl = await redimensionarImagen(file, 1000, 0.6);
+    tipo = "image/jpeg";
+  } else if (file.type === "application/pdf") {
+    if (file.size > LIMITE_PDF) {
+      throw new Error("El PDF pesa más de 700 KB. Comprímelo (por ejemplo en ilovepdf.com) o súbelo como foto.");
+    }
+    dataUrl = await leerArchivo(file);
+    tipo = "application/pdf";
+  } else {
+    throw new Error("El comprobante debe ser una imagen (JPG, PNG) o un PDF.");
+  }
+  if (dataUrl.length > LIMITE_BASE64) throw new Error("El archivo es demasiado pesado. Prueba con uno más liviano.");
+  return { dataUrl, tipo, nombre: file.name || "comprobante" };
+}
+
+// Las ventanas nuevas no abren "data:" directamente; se convierte a una URL temporal
+export function dataUrlABlobUrl(dataUrl) {
+  const [cabecera, datos] = String(dataUrl).split(",");
+  const mime = (cabecera.match(/data:([^;]+)/) || [])[1] || "application/octet-stream";
+  const binario = atob(datos || "");
+  const bytes = new Uint8Array(binario.length);
+  for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: mime }));
+}
+
+// Texto plano del mensaje -> párrafos HTML (con links clickeables)
+export function textoAHtml(texto) {
+  const limpio = String(texto || "").replace(/\r/g, "").trim();
+  if (!limpio) return "";
+  return limpio
+    .split(/\n{2,}/)
+    .map((p) => {
+      const conLinks = esc(p)
+        .replace(/\n/g, "<br>")
+        .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#006f9b;">$1</a>');
+      return `<p style="margin:0 0 14px;">${conLinks}</p>`;
+    })
+    .join("");
+}
+
+// ============================================================
+// PLANTILLA DE CORREO
+// Es una copia EXACTA de la función plantilla() del Apps Script,
+// así la vista previa del mailing se ve igual que el correo real.
+// Si cambias una, cambia la otra.
+// ============================================================
+export function plantillaCorreo(o) {
+  o = o || {};
+  const filas = (o.filas || [])
+    .filter((f) => f && f[1] !== undefined && f[1] !== null && String(f[1]) !== "")
+    .map((f) =>
+      '<tr>' +
+        '<td style="padding:10px 12px 10px 0;border-bottom:1px solid #e6e8ea;color:#5d636a;font-size:13px;width:36%;vertical-align:top;">' + esc(f[0]) + '</td>' +
+        '<td style="padding:10px 0;border-bottom:1px solid #e6e8ea;color:#0d0f10;font-size:14px;vertical-align:top;">' + esc(f[1]) + '</td>' +
+      '</tr>')
+    .join("");
+
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
+  '<body style="margin:0;padding:0;background:#f4f5f6;">' +
+  '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f6;padding:32px 12px;font-family:Arial,Helvetica,sans-serif;">' +
+  '<tr><td align="center">' +
+  '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;">' +
+    (o.imagenSrc
+      ? '<tr><td style="padding:0;"><img src="' + o.imagenSrc + '" width="600" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>'
+      : '') +
+    '<tr><td style="background:#0d0f10;padding:26px 32px;">' +
+      '<div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#00ADEF;font-weight:bold;">' + esc(o.etiqueta || "Clubes Finis") + '</div>' +
+      '<div style="font-size:24px;line-height:1.25;color:#ffffff;font-weight:bold;margin-top:6px;">' + esc(o.titulo || "") + '</div>' +
+    '</td></tr>' +
+    '<tr><td style="padding:28px 32px 10px;color:#0d0f10;font-size:15px;line-height:1.6;">' +
+      (o.saludo ? '<p style="margin:0 0 16px;">' + esc(o.saludo) + '</p>' : '') +
+      (o.cuerpoHtml || '') +
+      (filas ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 6px;border-top:1px solid #e6e8ea;">' + filas + '</table>' : '') +
+      (o.boton && o.boton.url
+        ? '<p style="margin:24px 0 10px;"><a href="' + esc(o.boton.url) + '" style="background:#00ADEF;color:#01202c;text-decoration:none;font-weight:bold;font-size:14px;padding:12px 24px;border-radius:999px;display:inline-block;">' + esc(o.boton.texto || "Abrir") + '</a></p>'
+        : '') +
+    '</td></tr>' +
+    (o.firmaNombre
+      ? '<tr><td style="padding:6px 32px 28px;"><p style="margin:0;border-top:1px solid #e6e8ea;padding-top:18px;font-size:14px;line-height:1.5;color:#0d0f10;"><strong>' + esc(o.firmaNombre) + '</strong><br><span style="color:#5d636a;">' + esc(o.firmaRol || "") + '</span></p></td></tr>'
+      : '') +
+    '<tr><td style="background:#f4f5f6;padding:18px 32px;color:#8a9096;font-size:12px;line-height:1.5;">' +
+      esc(o.pie || "Dirección de Asuntos Estudiantiles y Vida Universitaria · Universidad Finis Terrae") +
+    '</td></tr>' +
+  '</table>' +
+  '</td></tr></table></body></html>';
+}
+
+// ============================================================
+// Llamada al Apps Script de correos.
+// Si se pasa el usuario, se adjunta su token para que el script
+// verifique que de verdad es admin o encargado del club.
+// ============================================================
+export async function llamarAppsScript(accion, datos = {}, user = null) {
+  const cuerpo = { accion, ...datos };
+  if (user) cuerpo.idToken = await user.getIdToken();
+  const resp = await fetch(APPS_SCRIPT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(cuerpo)
+  });
+  let resultado;
+  try {
+    resultado = await resp.json();
+  } catch {
+    resultado = { ok: resp.ok };
+  }
+  if (!resultado || resultado.ok === false) {
+    throw new Error((resultado && resultado.error) || "El servicio de correos no respondió bien.");
+  }
+  return resultado;
+}
