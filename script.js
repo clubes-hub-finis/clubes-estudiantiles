@@ -8,13 +8,15 @@ import {
   serverTimestamp,
   query,
   orderBy,
+  where,
+  limit,
   doc,
   signInWithPopup,
   onAuthStateChanged,
   signOut,
   esEmailAdmin
 } from "./firebase-config.js";
-import { esc, llamarAppsScript, colorParaCategoria, monograma } from "./comun.js";
+import { esc, llamarAppsScript, colorParaCategoria, colorDeClub, monograma, hoyISO, partesFecha } from "./comun.js";
 
 let todosLosClubes = []; // incluye el club de pruebas (para saber quién es encargado)
 let clubes = [];         // los que se muestran
@@ -84,7 +86,7 @@ let usuarioActual = null;
 
 onAuthStateChanged(auth, (user) => {
   usuarioActual = user;
-  btnIngresar.textContent = user ? "Mi panel" : "Ingresar";
+  btnIngresar.textContent = user ? "Mi espacio" : "Ingresar";
 });
 
 async function dirigirSegunRol(user) {
@@ -99,9 +101,8 @@ async function dirigirSegunRol(user) {
     location.href = "panel-club.html" + (mios.length === 1 ? "?club=" + encodeURIComponent(mios[0].id) : "");
     return;
   }
-  await signOut(auth);
-  btnIngresar.textContent = "Ingresar";
-  aviso(`La cuenta ${email} no está registrada como encargada de ningún club. Si crees que es un error, escríbele a la Dirección de Asuntos Estudiantiles.`, "error");
+  // estudiantes: ven sus clubes, el estado de sus solicitudes y lo que viene
+  location.href = "mis-clubes.html";
 }
 
 btnIngresar.addEventListener("click", async (e) => {
@@ -116,7 +117,7 @@ btnIngresar.addEventListener("click", async (e) => {
     btnIngresar.textContent = "Entrando…";
     await dirigirSegunRol(user);
   } catch (err) {
-    btnIngresar.textContent = usuarioActual ? "Mi panel" : "Ingresar";
+    btnIngresar.textContent = usuarioActual ? "Mi espacio" : "Ingresar";
     if (err && err.code === "auth/popup-closed-by-user") return;
     console.error(err);
     const mensajes = {
@@ -152,6 +153,7 @@ onSnapshot(clubesQuery, (snapshot) => {
   resolverClubesListos();
   renderFiltros();
   renderClubes();
+  renderAgenda();
 }, (error) => {
   vacio.textContent = "No se pudieron cargar los clubes. Revisa la configuración de Firebase.";
   resolverClubesListos();
@@ -213,7 +215,7 @@ function renderClubes() {
     card.tabIndex = 0;
     card.setAttribute("role", "button");
     card.setAttribute("aria-label", `Ver detalles de ${club.nombre}`);
-    if (club.categoria) card.style.setProperty("--cat-color", colorParaCategoria(club.categoria));
+    card.style.setProperty("--cat-color", colorDeClub(club));
     card.innerHTML = `
       <div class="club-card__media">
         ${club.imagenUrl
@@ -301,7 +303,7 @@ function renderHeroTiles() {
     t.type = "button";
     t.className = "hero-tile";
     t.setAttribute("aria-label", `Ver detalles de ${club.nombre}`);
-    t.style.setProperty("--cat-color", colorParaCategoria(club.categoria));
+    t.style.setProperty("--cat-color", colorDeClub(club));
     t.innerHTML = `
       <span class="hero-tile__top"><span class="hero-tile__mono" aria-hidden="true">${esc(monograma(club.nombre))}</span></span>
       <span class="hero-tile__info">
@@ -339,7 +341,7 @@ function abrirModal(club) {
   clubActual = club;
   abrirOverlay(overlay);
   try {
-    const colorCat = colorParaCategoria(club.categoria);
+    const colorCat = colorDeClub(club);
     modalBanner.style.setProperty("--cat-color", colorCat);
     modalBanner.classList.remove("sin-banner");
     if (club.imagenUrl) {
@@ -365,6 +367,8 @@ function abrirModal(club) {
     } else {
       modalEncargado.style.display = "none";
     }
+
+    pintarProximasDelClub(club);
 
     modalAcciones.innerHTML = "";
     if (club.whatsapp) {
@@ -604,4 +608,79 @@ formCrearClub.addEventListener("submit", async (e) => {
       }
     });
   }
+}
+
+/* ============================================================
+   AGENDA — «Esta semana en Clubes»: próximas actividades de todos los clubes
+   (una sola consulta con límite: pocas lecturas por visita)
+   ============================================================ */
+let proximasActividades = [];
+const MAX_AGENDA = 8;
+
+onSnapshot(
+  query(collection(db, "actividades"), where("fecha", ">=", hoyISO()), orderBy("fecha"), limit(24)),
+  (snap) => {
+    proximasActividades = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .filter((a) => MODO_PRUEBA || !a.esPrueba)
+      .sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "") || (a.horaInicio || "").localeCompare(b.horaInicio || ""));
+    renderAgenda();
+    if (clubActual) pintarProximasDelClub(clubActual);
+  },
+  (err) => console.warn("Agenda no disponible (¿reglas de Firestore actualizadas?):", err.code || err)
+);
+
+function renderAgenda() {
+  const seccion = document.getElementById("agenda");
+  const grid = document.getElementById("agenda-grid");
+  if (!seccion || !grid) return;
+  const idsVisibles = new Set(clubes.map((c) => c.id));
+  const lista = proximasActividades.filter((a) => idsVisibles.has(a.clubId)).slice(0, MAX_AGENDA);
+  seccion.hidden = lista.length === 0;
+  const navAgenda = document.getElementById("nav-agenda");
+  if (navAgenda) navAgenda.hidden = lista.length === 0;
+  if (!lista.length) { grid.innerHTML = ""; return; }
+
+  const hoy = hoyISO();
+  const enSemana = lista.filter((a) => {
+    const dias = (new Date(a.fecha + "T12:00") - new Date(hoy + "T12:00")) / 864e5;
+    return dias <= 7;
+  }).length;
+  document.getElementById("agenda-meta").textContent = enSemana
+    ? `${enSemana} ${enSemana === 1 ? "actividad" : "actividades"} en los próximos 7 días`
+    : "Lo que viene";
+
+  grid.innerHTML = "";
+  lista.forEach((a) => {
+    const club = clubes.find((c) => c.id === a.clubId);
+    const f = partesFecha(a.fecha);
+    const esHoy = a.fecha === hoy;
+    const tarjeta = document.createElement("button");
+    tarjeta.type = "button";
+    tarjeta.className = "evento" + (esHoy ? " evento--hoy" : "");
+    tarjeta.style.setProperty("--club-color", club ? colorDeClub(club) : "var(--accent)");
+    tarjeta.setAttribute("aria-label", `${a.titulo}, ${a.clubNombre}, ${f.diaSemana} ${f.dia}. Ver el club`);
+    tarjeta.innerHTML = `
+      <span class="evento__fecha"><span class="evento__dia">${esc(f.dia)}</span><span class="evento__mes">${esc(esHoy ? "HOY" : f.mes)}</span></span>
+      <span class="evento__texto">
+        <span class="evento__club">${esc(a.clubNombre || (club && club.nombre) || "")}</span>
+        <strong>${esc(a.titulo)}</strong>
+        <span>${esc([f.diaSemana, a.horaInicio, a.lugar].filter(Boolean).join(" · "))}</span>
+      </span>`;
+    if (club) tarjeta.addEventListener("click", () => abrirModal(club));
+    grid.appendChild(tarjeta);
+  });
+}
+
+function pintarProximasDelClub(club) {
+  const cont = document.getElementById("modal-proximas");
+  if (!cont) return;
+  const lista = proximasActividades.filter((a) => a.clubId === club.id).slice(0, 3);
+  cont.hidden = lista.length === 0;
+  if (!lista.length) { cont.innerHTML = ""; return; }
+  cont.innerHTML = `
+    <p class="modal__proximas-titulo">Próximas actividades</p>
+    ${lista.map((a) => {
+      const f = partesFecha(a.fecha);
+      return `<div class="modal__actividad"><span class="modal__actividad-fecha">${esc(f.dia)} ${esc(f.mes)}</span><span><strong>${esc(a.titulo)}</strong><br>${esc([f.diaSemana, a.horaInicio, a.lugar].filter(Boolean).join(" · "))}</span></div>`;
+    }).join("")}`;
 }

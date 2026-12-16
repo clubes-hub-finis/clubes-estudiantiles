@@ -8,6 +8,8 @@ import {
   doc,
   getDoc,
   updateDoc,
+  setDoc,
+  deleteDoc,
   writeBatch,
   serverTimestamp,
   query,
@@ -34,9 +36,16 @@ import {
   plantillaCorreo,
   llamarAppsScript,
   colorParaCategoria,
+  colorDeClub,
+  PALETA_CATEGORIAS,
   monograma,
   confirmar,
-  avisar
+  avisar,
+  semestreActual,
+  nombreSemestre,
+  hitosDeClub,
+  partesFecha,
+  codigoAleatorio
 } from "./comun.js";
 
 /* ============================================================
@@ -59,9 +68,12 @@ let movimientos = [];
 let espacios = [];
 let solicitudesEspacio = [];
 let mailings = [];
+let actividades = [];
+let recursos = [];
 
 let unsubClubes = null;
 let unsubEspacios = null;
+let unsubRecursos = null;
 let unsubsClub = [];
 
 const club = () => clubes.find((c) => c.id === clubId) || null;
@@ -105,6 +117,7 @@ $("btn-salir-sin").addEventListener("click", () => signOut(auth));
 onAuthStateChanged(auth, (user) => {
   if (unsubClubes) unsubClubes();
   if (unsubEspacios) unsubEspacios();
+  if (unsubRecursos) unsubRecursos();
   limpiarSuscripcionesClub();
   clubSuscrito = "";
 
@@ -148,6 +161,12 @@ onAuthStateChanged(auth, (user) => {
       .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es"));
     renderEspacios();
   }, (err) => console.error("espacios:", err));
+
+  // recursos que la DAE comparte con todos los encargados
+  unsubRecursos = onSnapshot(doc(db, "configuracion", "recursos"), (d) => {
+    recursos = d.exists() ? (d.data().items || []) : [];
+    renderInicio();
+  }, (err) => console.error("recursos:", err));
 });
 
 /* ============================================================
@@ -162,7 +181,7 @@ function suscribirClub() {
   if (clubSuscrito === clubId) return;
   clubSuscrito = clubId;
   limpiarSuscripcionesClub();
-  solicitudes = []; movimientos = []; solicitudesEspacio = []; mailings = [];
+  solicitudes = []; movimientos = []; solicitudesEspacio = []; mailings = []; actividades = [];
   datosCargadosPara = "";
   history.replaceState(null, "", "?club=" + encodeURIComponent(clubId));
 
@@ -191,6 +210,12 @@ function suscribirClub() {
     query(collection(db, "solicitudesEspacio"), where("clubId", "==", id)),
     (snap) => { solicitudesEspacio = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderSolicitudesEspacio(); renderInicio(); },
     errorDe("las solicitudes de espacio")
+  ));
+
+  unsubsClub.push(onSnapshot(
+    query(collection(db, "actividades"), where("clubId", "==", id)),
+    (snap) => { actividades = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderActividades(); renderInicio(); },
+    errorDe("las actividades (¿actualizaste las reglas de Firestore?)")
   ));
 
   unsubsClub.push(onSnapshot(
@@ -227,6 +252,7 @@ function renderTodo() {
   renderSolicitudesEspacio();
   renderFinanzas();
   renderDatos();
+  renderActividades();
   renderInicio();
 }
 
@@ -279,7 +305,7 @@ function renderCabecera() {
   cuenta.textContent = nP;
   cuenta.hidden = nP === 0;
   // identidad del club: su color y su monograma
-  const color = colorParaCategoria(c.categoria);
+  const color = colorDeClub(c);
   const mono = monograma(c.nombre);
   $("pantalla-panel").style.setProperty("--club-color", color);
   $("lateral-mono").textContent = mono;
@@ -1042,6 +1068,7 @@ function renderDatos() {
   formDatos.whatsapp.value = c.whatsapp || "";
   formDatos.otroLink.value = c.otroLink || "";
   formDatos.otroLinkLabel.value = c.otroLinkLabel || "";
+  pintarOpcionesColor(c);
   pintarPreviewImagen(c.imagenUrl);
   mostrarEstado(formDatos.querySelector("[data-estado]"), "");
 }
@@ -1071,15 +1098,18 @@ formDatos.addEventListener("submit", async (e) => {
     otroLinkLabel: formDatos.otroLinkLabel.value.trim()
   };
   if (imagenNueva !== undefined) cambios.imagenUrl = imagenNueva;
+  const colorElegido = (formDatos.querySelector('[name="color"]:checked') || {}).value || "";
+  if (colorElegido !== (c.color || "")) cambios.color = colorElegido;
   btn.disabled = true;
   try {
     await updateDoc(doc(db, "clubes", c.id), cambios);
     imagenNueva = undefined;
     mostrarEstado(estado, "Cambios guardados. Ya se ven en el sitio.", "ok");
+    avisar("Cambios guardados. Ya se ven en el sitio.", "ok");
     actualizarPreview();
   } catch (err) {
     console.error(err);
-    mostrarEstado(estado, "No se pudieron guardar los cambios.", "error");
+    mostrarEstado(estado, "No se pudieron guardar los cambios." + (err.code === "permission-denied" ? " Falta actualizar las reglas de Firestore." : ""), "error");
   } finally {
     btn.disabled = false;
   }
@@ -1143,6 +1173,10 @@ function renderInicio() {
     inicioClubProgramado = false;
     if (!club()) return;
     pintarPlantillas();
+    pintarSemestre();
+    pintarInicioRuta();
+    pintarInicioActividad();
+    pintarInicioRecursos();
     pintarInicioPendientes();
     pintarInicioReserva();
     pintarInicioCaja();
@@ -1208,16 +1242,16 @@ function pintarInicioReserva() {
   const r = proximas[0];
   if (!r) {
     cont.innerHTML = `
-      <p class="tarjeta__eyebrow">Próxima reserva</p>
+      <p class="tarjeta__eyebrow">Próxima reserva de espacio</p>
       <p class="reserva__vacia">No hay espacios reservados próximamente.</p>
-      <button class="btn btn--primary btn--sm" type="button" id="inicio-pedir-espacio">Solicitar un espacio</button>`;
+      <button class="btn btn--ghost btn--sm" type="button" id="inicio-pedir-espacio">Solicitar un espacio</button>`;
     $("inicio-pedir-espacio").addEventListener("click", () => abrirModalEspacio());
     return;
   }
   const [a, m, d] = r.fecha.split("-").map(Number);
   const mes = new Date(a, m - 1, d).toLocaleDateString("es-CL", { month: "short" }).replace(".", "").toUpperCase();
   cont.innerHTML = `
-    <p class="tarjeta__eyebrow">Próxima reserva ${r.estado === "pendiente" ? '<span class="chip-tipo chip-tipo--espacio">por aprobar</span>' : ""}</p>
+    <p class="tarjeta__eyebrow">Próxima reserva de espacio ${r.estado === "pendiente" ? '<span class="chip-tipo chip-tipo--espacio">por aprobar</span>' : ""}</p>
     <div class="reserva">
       <div class="bloque-fecha"><span class="bloque-fecha__dia">${d}</span><span class="bloque-fecha__mes">${esc(mes)}</span></div>
       <div>
@@ -1226,7 +1260,7 @@ function pintarInicioReserva() {
       </div>
     </div>
     <div class="fila-botones" style="margin-top:16px">
-      <button class="btn btn--primary btn--sm" type="button" id="inicio-correo-reserva">Avisar a los miembros</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="inicio-correo-reserva">Avisar a los miembros</button>
       <button class="btn btn--ghost btn--sm" type="button" id="inicio-ver-espacios">${proximas.length > 1 ? `Ver las ${proximas.length} reservas` : "Ver espacios"}</button>
     </div>`;
   $("inicio-ver-espacios").addEventListener("click", () => abrirTab("espacios"));
@@ -1259,4 +1293,335 @@ function pintarInicioRecientes() {
   $("inicio-recientes").innerHTML = lista.length
     ? lista.map((s) => `<li><span><span class="persona-mini" aria-hidden="true">${esc(iniciales(s.nombre || s.email))}</span>${esc(s.nombre || s.email)}</span><small>${esc(fechaTexto(s.fecha).split(",")[0] || "")}</small></li>`).join("")
     : '<li class="lista-simple__vacio">Aún no hay miembros.</li>';
+}
+
+
+/* ============================================================
+   ACTIVIDADES — se publican en la portada y se toma asistencia con QR
+   ============================================================ */
+const formAct = $("form-actividad");
+
+function abrirFormActividad(a = null) {
+  formAct.reset();
+  formAct.id.value = a ? a.id : "";
+  $("titulo-form-actividad").textContent = a ? "Editar actividad" : "Nueva actividad";
+  if (a) {
+    ["titulo", "fecha", "horaInicio", "horaFin", "lugar", "descripcion"].forEach((k) => { formAct[k].value = a[k] || ""; });
+  } else {
+    formAct.fecha.value = hoyISO();
+  }
+  mostrarEstado(formAct.querySelector("[data-estado]"), "");
+  formAct.style.display = "flex";
+  abrirTab("actividades");
+  formAct.scrollIntoView({ behavior: "smooth", block: "start" });
+  formAct.titulo.focus({ preventScroll: true });
+}
+function cerrarFormActividad() {
+  formAct.reset();
+  formAct.style.display = "none";
+}
+$("btn-nueva-actividad").addEventListener("click", () => abrirFormActividad());
+$("btn-cancelar-actividad").addEventListener("click", cerrarFormActividad);
+
+formAct.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const c = club();
+  const estado = formAct.querySelector("[data-estado]");
+  const btn = formAct.querySelector('button[type="submit"]');
+  if (!c || btn.disabled) return;
+  const d = Object.fromEntries(new FormData(formAct).entries());
+  const datos = {
+    titulo: (d.titulo || "").trim(),
+    fecha: d.fecha,
+    horaInicio: d.horaInicio,
+    horaFin: d.horaFin || "",
+    lugar: (d.lugar || "").trim(),
+    descripcion: (d.descripcion || "").trim()
+  };
+  if (datos.horaFin && datos.horaFin <= datos.horaInicio) {
+    mostrarEstado(estado, "La hora de término debe ser después de la de inicio.", "error");
+    return;
+  }
+  btn.disabled = true;
+  try {
+    if (d.id) {
+      await updateDoc(doc(db, "actividades", d.id), datos);
+      avisar("Actividad actualizada.", "ok");
+    } else {
+      await addDoc(collection(db, "actividades"), {
+        ...datos,
+        clubId: c.id,
+        clubNombre: c.nombre,
+        ...(c.esPrueba ? { esPrueba: true } : {}),
+        asistenciaAbierta: false,
+        asistentesCount: 0,
+        creadoPor: emailUsuario,
+        creado: serverTimestamp()
+      });
+      avisar(datos.fecha >= hoyISO() ? "Actividad publicada. Ya aparece en la portada del sitio." : "Actividad registrada.", "ok");
+    }
+    cerrarFormActividad();
+  } catch (err) {
+    console.error(err);
+    mostrarEstado(estado, "No se pudo guardar la actividad." + (err.code === "permission-denied" ? " Falta actualizar las reglas de Firestore." : ""), "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function textoHorario(a) {
+  return [a.horaFin ? `${a.horaInicio} a ${a.horaFin}` : a.horaInicio, a.lugar].filter(Boolean).join(" · ");
+}
+
+function itemActividad(a, pasada) {
+  const f = partesFecha(a.fecha);
+  const item = document.createElement("div");
+  item.className = "actividad-item" + (pasada ? " actividad-item--pasada" : "");
+  const n = Number(a.asistentesCount) || 0;
+  item.innerHTML = `
+    <div class="bloque-fecha bloque-fecha--claro"><span class="bloque-fecha__dia">${esc(f.dia)}</span><span class="bloque-fecha__mes">${esc(f.mes)}</span></div>
+    <div class="actividad-item__texto">
+      <strong>${esc(a.titulo)}</strong>
+      <span>${esc(f.diaSemana)} · ${esc(textoHorario(a))}</span>
+      ${n ? `<span class="actividad-item__asistencia">${n} ${n === 1 ? "asistente" : "asistentes"} con QR</span>` : ""}
+    </div>
+    <div class="actividad-item__acciones">
+      <button class="boton-negro" type="button" data-accion="qr">${a.asistenciaAbierta ? "Ver QR" : (pasada ? "Asistencia" : "Tomar asistencia")}</button>
+      <button class="boton-suave" type="button" data-accion="editar">Editar</button>
+      <button class="boton-icono" type="button" data-accion="borrar" aria-label="Borrar ${esc(a.titulo)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+    </div>`;
+  item.querySelector('[data-accion="qr"]').addEventListener("click", () => abrirAsistencia(a));
+  item.querySelector('[data-accion="editar"]').addEventListener("click", () => abrirFormActividad(a));
+  item.querySelector('[data-accion="borrar"]').addEventListener("click", async () => {
+    const ok = await confirmar({
+      titulo: `¿Borrar «${a.titulo}»?`,
+      mensaje: "Deja de aparecer en el sitio. Las asistencias registradas se pierden.",
+      aceptar: "Borrar",
+      peligro: true
+    });
+    if (!ok) return;
+    try {
+      await deleteDoc(doc(db, "actividades", a.id));
+      avisar("Actividad borrada.", "ok");
+    } catch (err) {
+      console.error(err);
+      avisar("No se pudo borrar la actividad.", "error");
+    }
+  });
+  return item;
+}
+
+function renderActividades() {
+  const hoy = hoyISO();
+  const orden = (a, b) => (a.fecha || "").localeCompare(b.fecha || "") || (a.horaInicio || "").localeCompare(b.horaInicio || "");
+  const prox = actividades.filter((a) => (a.fecha || "") >= hoy).sort(orden);
+  const pas = actividades.filter((a) => (a.fecha || "") < hoy).sort(orden).reverse();
+  const cP = $("lista-actividades-proximas");
+  const cH = $("lista-actividades-pasadas");
+  cP.innerHTML = prox.length ? "" : '<p class="ayuda">No hay actividades próximas. Crea una con «+ Nueva actividad».</p>';
+  cH.innerHTML = pas.length ? "" : '<p class="ayuda">Todavía no hay actividades realizadas.</p>';
+  prox.forEach((a) => cP.appendChild(itemActividad(a, false)));
+  pas.slice(0, 20).forEach((a) => cH.appendChild(itemActividad(a, true)));
+}
+
+/* —— asistencia con QR —— */
+const dialogoQr = $("dialogo-qr");
+let qrActividad = null;
+let qrUrl = "";
+let unsubQr = null;
+let presentes = [];
+
+async function abrirAsistencia(a) {
+  const codigo = codigoAleatorio();
+  try {
+    await setDoc(doc(db, "actividades", a.id, "privado", "qr"), { codigo, abierto: serverTimestamp() });
+    await updateDoc(doc(db, "actividades", a.id), { asistenciaAbierta: true });
+  } catch (err) {
+    console.error(err);
+    avisar("No se pudo abrir la asistencia." + (err.code === "permission-denied" ? " Falta actualizar las reglas de Firestore." : ""), "error");
+    return;
+  }
+  qrActividad = a;
+  qrUrl = new URL(`asistencia.html?a=${encodeURIComponent(a.id)}&c=${codigo}`, location.href).href;
+  const f = partesFecha(a.fecha);
+  $("qr-titulo").textContent = a.titulo;
+  $("qr-fecha").textContent = `${f.diaSemana} ${f.dia} · ${textoHorario(a)}`;
+  const caja = $("qr-caja");
+  caja.innerHTML = "";
+  if (window.qrcode) {
+    const qr = window.qrcode(0, "M");
+    qr.addData(qrUrl);
+    qr.make();
+    caja.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+  } else {
+    caja.innerHTML = `<p class="qr__sin-libreria">No se pudo dibujar el QR. Comparte este link:<br><a href="${esc(qrUrl)}" target="_blank" rel="noopener">${esc(qrUrl)}</a></p>`;
+  }
+  presentes = [];
+  pintarPresentes();
+  if (unsubQr) unsubQr();
+  unsubQr = onSnapshot(collection(db, "actividades", a.id, "asistencias"), (snap) => {
+    presentes = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((x, y) => (x.fecha && x.fecha.toMillis ? x.fecha.toMillis() : 0) - (y.fecha && y.fecha.toMillis ? y.fecha.toMillis() : 0));
+    pintarPresentes();
+    const actual = actividades.find((x) => x.id === a.id);
+    if (actual && (Number(actual.asistentesCount) || 0) !== presentes.length) {
+      updateDoc(doc(db, "actividades", a.id), { asistentesCount: presentes.length }).catch((err) => console.error(err));
+    }
+  }, (err) => console.error("asistencias:", err));
+  dialogoQr.showModal();
+}
+
+function pintarPresentes() {
+  $("qr-cuenta").textContent = presentes.length;
+  $("qr-lista").innerHTML = presentes.length
+    ? presentes.slice().reverse().map((p) => `<li><strong>${esc(p.nombre || p.email)}</strong><span>${esc(p.email || "")}</span></li>`).join("")
+    : '<li class="qr__vacio">Todavía nadie. Los nombres aparecen aquí apenas escanean.</li>';
+}
+
+async function terminarAsistencia() {
+  const a = qrActividad;
+  if (!a) return;
+  qrActividad = null;
+  if (unsubQr) { unsubQr(); unsubQr = null; }
+  try {
+    await updateDoc(doc(db, "actividades", a.id), { asistenciaAbierta: false, asistentesCount: presentes.length });
+    avisar(`Asistencia cerrada: ${presentes.length} ${presentes.length === 1 ? "presente" : "presentes"}.`, "ok");
+  } catch (err) {
+    console.error(err);
+  }
+}
+$("qr-cerrar").addEventListener("click", () => dialogoQr.close());
+dialogoQr.addEventListener("close", terminarAsistencia);
+$("qr-copiar").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(qrUrl);
+    avisar("Link de asistencia copiado. Sirve mientras la asistencia esté abierta.", "ok");
+  } catch {
+    avisar("No se pudo copiar el link.", "error");
+  }
+});
+$("qr-excel").addEventListener("click", () => {
+  if (!window.XLSX) { avisar("No se pudo cargar la librería de Excel.", "error"); return; }
+  if (!presentes.length || !qrActividad) { avisar("Todavía no hay asistentes.", "error"); return; }
+  const filas = presentes.map((p) => ({
+    "Nombre": p.nombre || "",
+    "Correo": p.email || "",
+    "Hora": p.fecha && p.fecha.toDate ? p.fecha.toDate().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }) : ""
+  }));
+  const hoja = XLSX.utils.json_to_sheet(filas);
+  hoja["!cols"] = [{ wch: 32 }, { wch: 34 }, { wch: 10 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, hoja, "Asistencia");
+  XLSX.writeFile(wb, `asistencia-${nombreArchivo(qrActividad.titulo)}-${qrActividad.fecha}.xlsx`);
+});
+
+/* ============================================================
+   INICIO: ruta, próxima actividad, semestre y recursos
+   ============================================================ */
+function pintarInicioRuta() {
+  const c = club();
+  const hitos = hitosDeClub(c, miembros().length, actividades);
+  const hechos = hitos.filter((h) => h.ok).length;
+  const siguiente = hitos.find((h) => !h.ok);
+  $("inicio-ruta").innerHTML = `
+    <div class="tarjeta__cabeza">
+      <h2>Ruta del club</h2>
+      <span class="tarjeta__meta">${hechos} de ${hitos.length} hitos</span>
+    </div>
+    <div class="ruta">
+      ${hitos.map((h, i) => `
+        <div class="ruta__hito ${h.ok ? "ruta__hito--ok" : ""}">
+          <span class="ruta__marca" aria-hidden="true">${h.ok ? "✓" : i + 1}</span>
+          <strong>${esc(h.titulo)}</strong>
+          <span class="visualmente-oculto">${h.ok ? "logrado" : "pendiente"}</span>
+          ${h.ok ? "" : `<span class="ruta__ayuda">${esc(h.ayuda)}</span>`}
+        </div>`).join("")}
+    </div>
+    ${siguiente ? `<p class="tarjeta__nota">Siguiente paso: <strong>${esc(siguiente.titulo.toLowerCase())}</strong>. ${esc(siguiente.ayuda)}</p>` : '<p class="tarjeta__nota"><strong>¡Ruta completa!</strong> El club tiene todo lo necesario para crecer.</p>'}`;
+}
+
+function pintarInicioActividad() {
+  const cont = $("inicio-actividad");
+  const hoy = hoyISO();
+  const prox = actividades
+    .filter((a) => (a.fecha || "") >= hoy)
+    .sort((a, b) => (a.fecha || "").localeCompare(b.fecha || "") || (a.horaInicio || "").localeCompare(b.horaInicio || ""));
+  const a = prox[0];
+  if (!a) {
+    cont.innerHTML = `
+      <p class="tarjeta__eyebrow">Próxima actividad</p>
+      <p class="reserva__vacia">No hay actividades publicadas. Lo que publiques aparece en la portada del sitio.</p>
+      <button class="btn btn--primary btn--sm" type="button" id="inicio-crear-actividad">+ Nueva actividad</button>`;
+    $("inicio-crear-actividad").addEventListener("click", () => abrirFormActividad());
+    return;
+  }
+  const f = partesFecha(a.fecha);
+  const esHoy = a.fecha === hoy;
+  cont.innerHTML = `
+    <p class="tarjeta__eyebrow">${esHoy ? "Hoy" : "Próxima actividad"}</p>
+    <div class="reserva">
+      <div class="bloque-fecha"><span class="bloque-fecha__dia">${esc(f.dia)}</span><span class="bloque-fecha__mes">${esc(f.mes)}</span></div>
+      <div>
+        <div class="reserva__titulo">${esc(a.titulo)}</div>
+        <div class="reserva__detalle">${esc(f.diaSemana)} · ${esc(textoHorario(a))}</div>
+      </div>
+    </div>
+    <div class="fila-botones" style="margin-top:16px">
+      <button class="btn btn--primary btn--sm" type="button" id="inicio-qr">${a.asistenciaAbierta ? "Ver QR de asistencia" : "Abrir asistencia QR"}</button>
+      <button class="btn btn--ghost btn--sm" type="button" id="inicio-avisar-actividad">Avisar a los miembros</button>
+    </div>`;
+  $("inicio-qr").addEventListener("click", () => abrirAsistencia(a));
+  $("inicio-avisar-actividad").addEventListener("click", () => {
+    formMailing.asunto.value = `${a.titulo} · ${f.diaSemana} ${f.dia}`;
+    formMailing.mensaje.value = `Les recordamos nuestra próxima actividad: ${a.titulo}.\n\nDía: ${fechaLarga(a.fecha)}\nHora: ${a.horaFin ? a.horaInicio + " a " + a.horaFin : a.horaInicio}${a.lugar ? "\nLugar: " + a.lugar : ""}${a.descripcion ? "\n\n" + a.descripcion : ""}\n\n¡Los esperamos!`;
+    abrirTab("mailing");
+    actualizarPreview();
+    formMailing.mensaje.focus();
+  });
+}
+
+function pintarSemestre() {
+  const c = club();
+  const sem = semestreActual();
+  const pendiente = c.semestreConfirmado !== sem && !c.esPrueba;
+  $("aviso-semestre").hidden = !pendiente;
+  if (pendiente) $("semestre-titulo").textContent = `¿El club sigue activo este ${nombreSemestre(sem)}?`;
+}
+$("btn-confirmar-semestre").addEventListener("click", async (e) => {
+  const c = club();
+  if (!c) return;
+  e.currentTarget.disabled = true;
+  try {
+    await updateDoc(doc(db, "clubes", c.id), { semestreConfirmado: semestreActual() });
+    avisar("¡Gracias! Quedó confirmado que el club sigue activo.", "ok");
+  } catch (err) {
+    console.error(err);
+    avisar("No se pudo confirmar." + (err.code === "permission-denied" ? " Falta actualizar las reglas de Firestore." : ""), "error");
+  } finally {
+    e.currentTarget.disabled = false;
+  }
+});
+
+function pintarInicioRecursos() {
+  const cont = $("inicio-recursos");
+  const lista = recursos.filter((r) => r && r.url);
+  cont.hidden = lista.length === 0;
+  if (!lista.length) return;
+  cont.innerHTML = `
+    <div class="tarjeta__cabeza"><h2>Recursos de la DAE</h2></div>
+    <ul class="lista-simple">
+      ${lista.map((r) => `<li><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.titulo || r.url)}</a><span aria-hidden="true">↗</span></li>`).join("")}
+    </ul>`;
+}
+
+function pintarOpcionesColor(c) {
+  const actual = c.color && PALETA_CATEGORIAS.includes(c.color) ? c.color : "";
+  const auto = colorParaCategoria(c.categoria);
+  const opciones = [{ valor: "", color: auto, nombre: "Automático" }, ...PALETA_CATEGORIAS.map((h) => ({ valor: h, color: h, nombre: h }))];
+  $("opciones-color").innerHTML = opciones.map((o, i) => `
+    <label class="muestra-color ${o.valor === "" ? "muestra-color--auto" : ""}" title="${esc(o.nombre)}">
+      <input type="radio" name="color" value="${esc(o.valor)}" ${o.valor === actual ? "checked" : ""} />
+      <span class="muestra-color__punto" style="background:${o.color}"></span>
+      ${o.valor === "" ? '<span class="muestra-color__texto">Automático</span>' : `<span class="visualmente-oculto">Color ${i}</span>`}
+    </label>`).join("");
 }

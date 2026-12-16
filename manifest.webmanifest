@@ -1,0 +1,21 @@
+{
+  "name": "Clubes Estudiantiles · UFT",
+  "short_name": "Clubes",
+  "description": "Encuentra tu club, súmate o gestiona el tuyo.",
+  "lang": "es-CL",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d0f10",
+  "theme_color": "#0d0f10",
+  "icons": [
+    { "src": "icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Mis clubes", "url": "mis-clubes.html" },
+    { "name": "Panel del club", "url": "panel-club.html" }
+  ]
+}

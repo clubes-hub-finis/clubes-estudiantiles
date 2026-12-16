@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Marcar asistencia — Clubes</title>
+<meta name="theme-color" content="#0d0f10" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icono.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icono-180.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="tema-noche.css" />
+</head>
+<body class="tema-noche pagina-simple">
+<main class="simple">
+  <a class="simple__marca" href="index.html">Clubes<span>Estudiantiles</span></a>
+
+  <div class="simple__tarjeta" id="tarjeta">
+    <p class="simple__cargando" id="cargando">Cargando la actividad…</p>
+
+    <div id="contenido" hidden>
+      <span class="simple__club" id="a-club"></span>
+      <h1 class="simple__titulo" id="a-titulo"></h1>
+      <p class="simple__detalle" id="a-fecha"></p>
+
+      <div id="paso-marcar">
+        <button class="btn btn--primary btn--block" type="button" id="btn-marcar">Entrar con Google y marcar asistencia</button>
+        <p class="simple__nota" id="nota-cuenta"></p>
+      </div>
+
+      <div class="simple__listo" id="paso-listo" hidden>
+        <span class="simple__check" aria-hidden="true">✓</span>
+        <p><strong id="listo-titulo">¡Quedaste registrado!</strong><br><span id="listo-texto"></span></p>
+        <a class="btn btn--ghost btn--block" href="mis-clubes.html">Ver mis clubes</a>
+      </div>
+    </div>
+
+    <p class="simple__mensaje" id="mensaje" role="status"></p>
+  </div>
+</main>
+
+<script type="module">
+import {
+  db, auth, googleProvider, doc, getDoc, setDoc, serverTimestamp,
+  signInWithPopup, onAuthStateChanged, signOut
+} from "./firebase-config.js";
+import { partesFecha } from "./comun.js";
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const actId = params.get("a") || "";
+const codigo = params.get("c") || "";
+let actividad = null;
+let usuario = null;
+
+function mensaje(texto, tipo = "") {
+  $("mensaje").textContent = texto;
+  $("mensaje").className = "simple__mensaje" + (tipo ? " simple__mensaje--" + tipo : "");
+}
+
+function mostrarListo(yaEstaba) {
+  $("paso-marcar").hidden = true;
+  $("paso-listo").hidden = false;
+  const nombre = (usuario && usuario.displayName ? usuario.displayName.split(" ")[0] : "");
+  $("listo-titulo").textContent = yaEstaba ? "Ya estabas registrado" : `¡Listo${nombre ? ", " + nombre : ""}!`;
+  $("listo-texto").textContent = `Tu asistencia a «${actividad.titulo}» quedó guardada.`;
+  mensaje("");
+}
+
+async function revisarSiYaEsta() {
+  if (!usuario || !actividad) return false;
+  try {
+    const snap = await getDoc(doc(db, "actividades", actId, "asistencias", usuario.uid));
+    if (snap.exists()) { mostrarListo(true); return true; }
+  } catch (err) {
+    console.error(err);
+  }
+  return false;
+}
+
+async function cargar() {
+  if (!actId || !codigo) {
+    $("cargando").hidden = true;
+    mensaje("Este link está incompleto. Escanea de nuevo el QR que muestra el encargado.", "error");
+    return;
+  }
+  try {
+    const snap = await getDoc(doc(db, "actividades", actId));
+    $("cargando").hidden = true;
+    if (!snap.exists()) {
+      mensaje("No encontramos esta actividad. Puede que la hayan borrado.", "error");
+      return;
+    }
+    actividad = { id: snap.id, ...snap.data() };
+    const f = partesFecha(actividad.fecha);
+    $("a-club").textContent = actividad.clubNombre || "";
+    $("a-titulo").textContent = actividad.titulo || "";
+    $("a-fecha").textContent = [`${f.diaSemana} ${f.dia}`, actividad.horaFin ? `${actividad.horaInicio} a ${actividad.horaFin}` : actividad.horaInicio, actividad.lugar].filter(Boolean).join(" · ");
+    $("contenido").hidden = false;
+    if (await revisarSiYaEsta()) return;
+    if (!actividad.asistenciaAbierta) {
+      $("paso-marcar").hidden = true;
+      mensaje("La asistencia de esta actividad está cerrada. Si estás ahí, pídele al encargado que la abra de nuevo.", "error");
+    }
+  } catch (err) {
+    console.error(err);
+    $("cargando").hidden = true;
+    mensaje("No se pudo cargar la actividad. Revisa tu conexión e intenta de nuevo.", "error");
+  }
+}
+
+onAuthStateChanged(auth, async (user) => {
+  usuario = user;
+  $("btn-marcar").textContent = user ? "Marcar mi asistencia" : "Entrar con Google y marcar asistencia";
+  $("nota-cuenta").innerHTML = user
+    ? `Vas a quedar registrado como <strong></strong>. <button class="btn-link" type="button" id="btn-otra">¿No eres tú?</button>`
+    : "Usa tu cuenta de la universidad, así el club sabe quién vino.";
+  if (user) {
+    $("nota-cuenta").querySelector("strong").textContent = user.email;
+    $("btn-otra").addEventListener("click", () => signOut(auth));
+    await revisarSiYaEsta();
+  }
+});
+
+$("btn-marcar").addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  if (btn.disabled || !actividad) return;
+  btn.disabled = true;
+  mensaje("");
+  try {
+    if (!usuario) {
+      const r = await signInWithPopup(auth, googleProvider);
+      usuario = r.user;
+      if (await revisarSiYaEsta()) return;
+    }
+    await setDoc(doc(db, "actividades", actId, "asistencias", usuario.uid), {
+      nombre: usuario.displayName || "",
+      email: (usuario.email || "").toLowerCase(),
+      codigo,
+      fecha: serverTimestamp()
+    });
+    mostrarListo(false);
+  } catch (err) {
+    console.error(err);
+    if (err && err.code === "auth/popup-closed-by-user") { mensaje(""); return; }
+    if (err && err.code === "permission-denied") {
+      mensaje("No se pudo registrar: el QR ya no es válido o la asistencia se cerró. Escanea el QR que está en pantalla ahora.", "error");
+    } else if (err && err.code === "auth/popup-blocked") {
+      mensaje("El navegador bloqueó la ventana de Google. Permite ventanas emergentes e intenta de nuevo.", "error");
+    } else {
+      mensaje("Algo falló. Intenta de nuevo en un momento.", "error");
+    }
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+cargar();
+</script>
+</body>
+</html>

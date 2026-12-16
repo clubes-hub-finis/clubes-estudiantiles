@@ -58,7 +58,8 @@ export function mostrarEstado(el, texto, tipo = "") {
 }
 
 // Convierte una foto a Base64 achicándola (Firestore tiene límite de ~1MB por documento)
-export function redimensionarImagen(file, maxAncho = 800, calidad = 0.8) {
+// Fotos de club: 640 px y calidad 0,72 bastan para la tarjeta y la ficha (pesan ~40–60 KB)
+export function redimensionarImagen(file, maxAncho = 640, calidad = 0.72) {
   return new Promise((resolve, reject) => {
     const lector = new FileReader();
     lector.onload = (e) => {
@@ -304,4 +305,81 @@ export function avisar(texto, tipo = "") {
   zona.appendChild(el);
   setTimeout(() => el.classList.add("aviso--saliendo"), 5200);
   setTimeout(() => el.remove(), 5600);
+}
+
+// Color del club: el que eligió el encargado, o el de su categoría
+export function colorDeClub(club) {
+  if (club && club.color && PALETA_CATEGORIAS.includes(club.color)) return club.color;
+  return colorParaCategoria(club && club.categoria);
+}
+
+// "2027-1" (enero–julio) o "2027-2" (agosto–diciembre)
+export function semestreActual(fecha = new Date()) {
+  return `${fecha.getFullYear()}-${fecha.getMonth() < 7 ? 1 : 2}`;
+}
+export function nombreSemestre(codigo) {
+  const [a, s] = String(codigo || "").split("-");
+  return a ? `${s === "1" ? "primer" : "segundo"} semestre ${a}` : "";
+}
+
+// Vuelve a comprimir una imagen que ya está en base64 (para achicar fotos antiguas)
+export function recomprimirDataUrl(dataUrl, maxAncho = 640, calidad = 0.72) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width;
+      let h = img.height;
+      if (w > maxAncho) {
+        h = Math.round(h * (maxAncho / w));
+        w = maxAncho;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL("image/jpeg", calidad));
+    };
+    img.onerror = reject;
+    img.src = dataUrl;
+  });
+}
+
+/* ============================================================
+   RUTA DEL CLUB — 6 hitos que se calculan solos con los datos
+   (los usan el panel del encargado y el admin, así siempre coinciden)
+   ============================================================ */
+export function hitosDeClub(club, nMiembros, actividadesDelClub = []) {
+  const hoy = hoyISO();
+  const pasadas = actividadesDelClub.filter((a) => (a.fecha || "") <= hoy);
+  const maxAsistentes = actividadesDelClub.reduce((m, a) => Math.max(m, Number(a.asistentesCount) || 0), 0);
+  return [
+    { titulo: "Bases y descripción", ok: String(club.descripcion || "").trim().length >= 40, ayuda: "Una descripción de al menos dos líneas en «Página del club»." },
+    { titulo: "Encargado asignado", ok: !!club.encargadoEmail, ayuda: "La DAE registra el correo del encargado." },
+    { titulo: "Página completa", ok: !!club.imagenUrl && !!(club.whatsapp || club.otroLink), ayuda: "Foto del club y un link (WhatsApp o Instagram)." },
+    { titulo: "Primeros 5 miembros", ok: nMiembros >= 5, ayuda: `Van ${nMiembros} de 5.` },
+    { titulo: "Primera actividad", ok: pasadas.length > 0, ayuda: "Publica y realiza una actividad en «Actividades»." },
+    { titulo: "Actividad con 10+ asistentes", ok: maxAsistentes >= 10, ayuda: maxAsistentes ? `Récord actual: ${maxAsistentes} asistentes con QR.` : "Toma asistencia con el QR." }
+  ];
+}
+
+// Bloque de fecha (día grande + mes) para listas de actividades
+export function partesFecha(iso) {
+  const [a, m, d] = String(iso || "").split("-").map(Number);
+  if (!a) return { dia: "", mes: "", diaSemana: "" };
+  const f = new Date(a, m - 1, d);
+  return {
+    dia: d,
+    mes: f.toLocaleDateString("es-CL", { month: "short" }).replace(".", "").toUpperCase(),
+    diaSemana: f.toLocaleDateString("es-CL", { weekday: "long" })
+  };
+}
+
+// Código aleatorio para el QR de asistencia
+export function codigoAleatorio(largo = 10) {
+  const letras = "abcdefghjkmnpqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(largo));
+  return Array.from(bytes, (b) => letras[b % letras.length]).join("");
 }

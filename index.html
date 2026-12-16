@@ -4,6 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Red de Clubes</title>
+<meta name="description" content="Clubes estudiantiles de la Universidad Finis Terrae: encuentra el tuyo, súmate o propone uno nuevo." />
+<meta name="theme-color" content="#0d0f10" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icono.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icono-180.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
@@ -17,7 +22,8 @@
     <a class="nav__brand" href="#hero">Clubes<span>Estudiantiles</span></a>
     <nav class="nav__links" aria-label="Principal">
       <a href="#clubes">Clubes</a>
-      <a href="#" id="btn-ingresar" title="Ingresa con Google como encargado de club o administrador">Ingresar</a>
+      <a href="#agenda" id="nav-agenda" hidden>Esta semana</a>
+      <a href="#" id="btn-ingresar" title="Ingresa con Google: estudiantes ven sus clubes; encargados y administración, su panel">Ingresar</a>
       <a href="#crear-club" class="nav__cta">Crear un club</a>
     </nav>
   </header>
@@ -55,6 +61,18 @@
     <div class="cifra cifra--azul"><span class="cifra__numero" id="cifra-abiertos">0</span><span class="cifra__texto" id="cifra-abiertos-texto">con inscripciones abiertas</span></div>
   </section>
 
+  <!-- AGENDA: próximas actividades de todos los clubes (la llena script.js) -->
+  <section class="agenda" id="agenda" hidden>
+    <div class="section__head">
+      <div>
+        <p class="etiqueta-seccion">Agenda</p>
+        <h2>Esta semana en Clubes</h2>
+      </div>
+      <p class="section__meta" id="agenda-meta"></p>
+    </div>
+    <div class="agenda__grid" id="agenda-grid"></div>
+  </section>
+
   <!-- LISTADO DE CLUBES -->
   <section class="clubes" id="clubes">
     <div class="section__head">
@@ -89,6 +107,7 @@
         <h3 class="modal__titulo" id="modal-titulo"></h3>
         <p class="modal__descripcion" id="modal-descripcion"></p>
         <p class="modal__encargado" id="modal-encargado" style="display:none;"></p>
+        <div class="modal__proximas" id="modal-proximas" hidden></div>
         <div class="modal__acciones" id="modal-acciones"></div>
 
         <button type="button" class="btn btn--primary btn--block" id="btn-toggle-inscripcion">

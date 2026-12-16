@@ -10,6 +10,11 @@
 <link rel="stylesheet" href="panel.css" />
 <link rel="stylesheet" href="panel-noche.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="qrcode.js"></script> <!-- generador de QR (MIT, Kazuhiko Arase), incluido en el repo -->
+<meta name="theme-color" content="#0d0f10" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icono.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icono-180.png" />
 </head>
 <body class="panel-body panel-noche">
 
@@ -55,6 +60,7 @@
       <button class="mesa__tab activo" type="button" data-tab="inicio">Inicio</button>
       <button class="mesa__tab" type="button" data-tab="miembros">Miembros</button>
       <button class="mesa__tab" type="button" data-tab="solicitudes">Solicitudes <span class="mesa__cuenta" data-cuenta="solicitudes" hidden></span></button>
+      <button class="mesa__tab" type="button" data-tab="actividades">Actividades</button>
       <button class="mesa__tab" type="button" data-tab="mailing">Correo</button>
       <button class="mesa__tab" type="button" data-tab="espacios">Espacios</button>
       <button class="mesa__tab" type="button" data-tab="finanzas">Caja</button>
@@ -101,12 +107,23 @@
 
   <!-- INICIO -->
   <section class="admin-panel activo" id="tab-inicio">
+    <div class="aviso-semestre" id="aviso-semestre" hidden>
+      <div>
+        <strong id="semestre-titulo">¿El club sigue activo este semestre?</strong>
+        <p>Confírmalo una vez por semestre. Así la DAE sabe qué clubes siguen funcionando.</p>
+      </div>
+      <button class="btn btn--primary btn--sm" type="button" id="btn-confirmar-semestre">Sí, seguimos activos</button>
+    </div>
+
+    <div class="tarjeta tarjeta--ruta" id="inicio-ruta"></div>
+
     <div class="inicio-grid inicio-grid--club">
       <div class="inicio-columna">
         <div class="tarjeta">
           <div class="tarjeta__cabeza"><h2>Quieren unirse</h2><span class="tarjeta__meta" id="inicio-pend-meta"></span></div>
           <div id="inicio-pendientes"></div>
         </div>
+        <div class="tarjeta" id="inicio-recursos" hidden></div>
         <div class="tarjeta">
           <div class="tarjeta__cabeza"><h2>Correo rápido</h2></div>
           <p class="tarjeta__nota" style="margin-top:0">Elige una plantilla: se abre la pestaña Correo con el texto listo para ajustar, la vista previa y la confirmación de siempre.</p>
@@ -114,7 +131,8 @@
         </div>
       </div>
       <div class="inicio-columna">
-        <div class="tarjeta tarjeta--oscura" id="inicio-reserva"></div>
+        <div class="tarjeta tarjeta--oscura" id="inicio-actividad"></div>
+        <div class="tarjeta" id="inicio-reserva"></div>
         <div class="tarjeta">
           <div class="tarjeta__cabeza"><h2>Caja del club</h2><button class="btn-link" type="button" data-ir="finanzas">Ver todo →</button></div>
           <div id="inicio-caja"></div>
@@ -162,6 +180,38 @@
     <div class="lista-solicitudes" id="lista-pendientes"></div>
     <h3 class="enc-seccion-titulo">Historial</h3>
     <div class="lista-solicitudes" id="lista-historial"></div>
+  </section>
+
+  <!-- ACTIVIDADES -->
+  <section class="admin-panel" id="tab-actividades">
+    <div class="fila-botones" style="justify-content:space-between; margin-bottom:10px;">
+      <h2 style="margin:0">Actividades</h2>
+      <button class="btn btn--primary btn--sm" type="button" id="btn-nueva-actividad">+ Nueva actividad</button>
+    </div>
+    <p class="ayuda">Las próximas actividades aparecen en la portada del sitio («Esta semana en Clubes») y en la ficha del club. El día de la actividad, toma asistencia con el QR: cada estudiante lo escanea con su celular y entra con su cuenta de Google.</p>
+
+    <form id="form-actividad" class="form panel-card" style="display:none">
+      <h3 id="titulo-form-actividad">Nueva actividad</h3>
+      <input type="hidden" name="id" />
+      <label>Título <input type="text" name="titulo" required maxlength="90" placeholder="Ej: Caminata al cerro Manquehue" /></label>
+      <div class="form-grid">
+        <label>Fecha <input type="date" name="fecha" required /></label>
+        <label>Desde <input type="time" name="horaInicio" required /></label>
+        <label>Hasta <input type="time" name="horaFin" /></label>
+      </div>
+      <label>Lugar <input type="text" name="lugar" maxlength="120" placeholder="Ej: Sala 204, o punto de encuentro" /></label>
+      <label>Descripción (opcional) <textarea name="descripcion" rows="2" maxlength="400" placeholder="Qué van a hacer, qué traer, si es abierta a todos…"></textarea></label>
+      <div class="fila-botones">
+        <button class="btn btn--primary btn--sm" type="submit">Guardar actividad</button>
+        <button class="btn btn--ghost btn--sm" type="button" id="btn-cancelar-actividad">Cancelar</button>
+      </div>
+      <p class="form__estado" data-estado></p>
+    </form>
+
+    <h3 class="enc-seccion-titulo">Próximas</h3>
+    <div class="lista-actividades" id="lista-actividades-proximas"></div>
+    <h3 class="enc-seccion-titulo">Realizadas</h3>
+    <div class="lista-actividades" id="lista-actividades-pasadas"></div>
   </section>
 
   <!-- MAILING -->
@@ -248,6 +298,11 @@
       <img id="preview-imagen-club" style="display:none; max-width:220px; border-radius:12px;" alt="Vista previa" />
       <button class="btn-link" type="button" id="btn-quitar-imagen" style="display:none; align-self:flex-start;">Quitar foto</button>
       <label>Descripción <textarea name="descripcion" rows="4"></textarea></label>
+      <fieldset class="selector-color">
+        <legend>Color del club</legend>
+        <div class="selector-color__opciones" id="opciones-color"></div>
+        <p class="ayuda" style="margin:8px 0 0">Se usa en la tarjeta del sitio, en la ficha y en tu panel. «Automático» usa el color de la categoría.</p>
+      </fieldset>
       <label>Link de WhatsApp <input type="url" name="whatsapp" placeholder="https://chat.whatsapp.com/..." /></label>
       <label>Otro link (opcional) <input type="url" name="otroLink" /></label>
       <label>Etiqueta del otro link <input type="text" name="otroLinkLabel" placeholder="Ej: Instagram" /></label>
@@ -257,6 +312,28 @@
   </section>
   </main>
 </div>
+
+<!-- ASISTENCIA CON QR -->
+<dialog class="dialogo dialogo--qr" id="dialogo-qr">
+  <div class="qr">
+    <div class="qr__izq">
+      <p class="tarjeta__eyebrow">Asistencia abierta</p>
+      <h2 class="qr__titulo" id="qr-titulo"></h2>
+      <p class="qr__fecha" id="qr-fecha"></p>
+      <div class="qr__caja" id="qr-caja" aria-label="Código QR para marcar asistencia"></div>
+      <p class="qr__ayuda">Escanéalo con la cámara del celular y entra con tu cuenta de Google.</p>
+    </div>
+    <div class="qr__der">
+      <div class="qr__cuenta"><span id="qr-cuenta">0</span> presentes</div>
+      <ul class="qr__lista" id="qr-lista"></ul>
+      <div class="qr__botones">
+        <button class="btn btn--ghost btn--sm" type="button" id="qr-copiar">Copiar link</button>
+        <button class="btn btn--ghost btn--sm" type="button" id="qr-excel">Excel</button>
+        <button class="btn btn--primary btn--sm" type="button" id="qr-cerrar">Cerrar asistencia</button>
+      </div>
+    </div>
+  </div>
+</dialog>
 
 <!-- MODAL SOLICITAR ESPACIO -->
 <div class="modal-overlay" id="modal-espacio" aria-hidden="true">

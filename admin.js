@@ -5,10 +5,12 @@ import {
   addDoc,
   onSnapshot,
   doc,
+  getDoc,
   updateDoc,
   deleteDoc,
   setDoc,
   query,
+  where,
   orderBy,
   signInWithEmailAndPassword,
   onAuthStateChanged,
@@ -28,10 +30,16 @@ import {
   llamarAppsScript,
   hoyISO,
   colorParaCategoria,
+  colorDeClub,
   monograma,
   confirmar,
   pedirTexto,
-  avisar
+  avisar,
+  hitosDeClub,
+  semestreActual,
+  nombreSemestre,
+  recomprimirDataUrl,
+  partesFecha
 } from "./comun.js";
 
 /* ============================================================
@@ -126,6 +134,8 @@ onAuthStateChanged(auth, async (user) => {
       cargarEspacios();
       cargarSolicitudesEspacio();
       cargarPortada();
+      cargarActividades();
+      cargarRecursos();
     }
   } else {
     loginPanel.style.display = "block";
@@ -144,6 +154,7 @@ const TITULOS_TAB = {
   incorporaciones: "Incorporaciones",
   espacios: "Espacios",
   formulario: "Formulario «Crear club»",
+  recursos: "Recursos para encargados",
   portada: "Portada",
   pruebas: "Zona de pruebas"
 };
@@ -230,6 +241,7 @@ function cargarClubes() {
     renderZonaPruebas();
     renderInicio();
     repararDatosAntiguos();
+    aliviarFotosPesadas();
   });
 }
 
@@ -749,7 +761,7 @@ let heroImagenPendiente = null;
 inputImagenHero.addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  heroImagenPendiente = await redimensionarImagen(file, 1600, 0.82);
+  heroImagenPendiente = await redimensionarImagen(file, 1400, 0.72);
   previewImagenHero.src = heroImagenPendiente;
   previewImagenHero.style.display = "block";
 });
@@ -1018,7 +1030,7 @@ function tiempoRelativo(ms) {
 
 function colorDeSolicitud(s) {
   const c = s.clubId ? clubPorId(s.clubId) : clubesActuales.find((x) => x.nombre === s.club);
-  if (c) return colorParaCategoria(c.categoria);
+  if (c) return colorDeClub(c);
   return s.tipo === "inscripcion" ? "var(--brand-gris)" : "var(--sec-morado)";
 }
 
@@ -1105,7 +1117,7 @@ function pintarBandeja() {
       titulo = `${s.espacioNombre} · ${fechaLarga(s.fecha).replace(/ de \d{4}$/, "")}, ${s.horaInicio}`;
       detalle = `${s.clubNombre}${s.motivo ? " · " + s.motivo : ""}${s.asistentes ? ` · ${s.asistentes} personas` : ""}`;
       mono = monograma(s.clubNombre);
-      color = c ? colorParaCategoria(c.categoria) : "var(--brand-gris)";
+      color = c ? colorDeClub(c) : "var(--brand-gris)";
       tab = "espacios";
     } else if (it.tipo === "incorporacion") {
       etiqueta = "Incorporación";
@@ -1230,7 +1242,15 @@ function pintarFeed() {
     }),
     ...solicitudesEspacio.map((s) => {
       const c = clubPorId(s.clubId);
-      return { ms: msDe(s.creado), texto: `${s.clubNombre} pidió ${s.espacioNombre} para el ${fechaLarga(s.fecha).replace(/ de \d{4}$/, "")}`, color: c ? colorParaCategoria(c.categoria) : "var(--accent)" };
+      return { ms: msDe(s.creado), texto: `${s.clubNombre} pidió ${s.espacioNombre} para el ${fechaLarga(s.fecha).replace(/ de \d{4}$/, "")}`, color: c ? colorDeClub(c) : "var(--accent)" };
+    }),
+    ...actividadesRecientes.filter((a) => !a.esPrueba).map((a) => {
+      const c = clubPorId(a.clubId);
+      const n = Number(a.asistentesCount) || 0;
+      const texto = n
+        ? `${n} ${n === 1 ? "asistente" : "asistentes"} con QR en «${a.titulo}» (${a.clubNombre})`
+        : `${a.clubNombre} publicó «${a.titulo}» para el ${fechaLarga(a.fecha).replace(/ de \d{4}$/, "")}`;
+      return { ms: msDe(a.creado), texto, color: c ? colorDeClub(c) : "var(--accent)" };
     })
   ].filter((e) => e.ms).sort((a, b) => b.ms - a.ms).slice(0, 6);
 
@@ -1239,10 +1259,31 @@ function pintarFeed() {
     : '<li class="feed__vacio">Aún no hay movimiento.</li>';
 }
 
+function actividadesDe(clubId) {
+  return actividadesRecientes.filter((a) => a.clubId === clubId);
+}
+function ultimaActividad(clubId) {
+  const hoy = hoyISO();
+  return actividadesDe(clubId).filter((a) => (a.fecha || "") <= hoy).sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""))[0] || null;
+}
+function diasDesde(iso) {
+  if (!iso) return Infinity;
+  return Math.round((new Date(hoyISO() + "T12:00") - new Date(iso + "T12:00")) / 864e5);
+}
+
 function estadoDeClub(c, nMiembros) {
-  if (!c.encargadoEmail) return { clase: "alerta", texto: "Revisar", motivo: "sin correo de encargado" };
-  if (nMiembros === 0) return { clase: "atento", texto: "Atento", motivo: "sin miembros" };
-  if (c.inscripcionesCerradas) return { clase: "atento", texto: "Atento", motivo: "inscripciones pausadas" };
+  const ultima = ultimaActividad(c.id);
+  const proxima = actividadesDe(c.id).some((a) => (a.fecha || "") >= hoyISO());
+  const alertas = [];
+  const atentos = [];
+  if (!c.encargadoEmail) alertas.push("sin correo de encargado");
+  if (ultima && diasDesde(ultima.fecha) > 60 && !proxima) alertas.push(`sin actividades hace ${diasDesde(ultima.fecha)} días`);
+  if (nMiembros === 0) atentos.push("sin miembros");
+  if (!ultima && !proxima) atentos.push("sin actividades todavía");
+  if (c.inscripcionesCerradas) atentos.push("inscripciones pausadas");
+  if (c.semestreConfirmado !== semestreActual()) atentos.push("semestre sin confirmar");
+  if (alertas.length) return { clase: "alerta", texto: "Revisar", motivo: [...alertas, ...atentos].join(" · ") };
+  if (atentos.length) return { clase: "atento", texto: "Atento", motivo: atentos.join(" · ") };
   return { clase: "ok", texto: "Funcionando", motivo: "" };
 }
 
@@ -1253,30 +1294,155 @@ function pintarVistazo() {
     cont.innerHTML = '<p class="ayuda" style="padding:16px 22px;margin:0">Todavía no hay clubes.</p>';
     return;
   }
+  const orden = { alerta: 0, atento: 1, ok: 2 };
+  const filas = reales.map((c) => {
+    const nM = miembrosDeClub(c).length;
+    return { c, nM, nP: pendientesDeClub(c).length, e: estadoDeClub(c, nM), hitos: hitosDeClub(c, nM, actividadesDe(c.id)) };
+  }).sort((a, b) => orden[a.e.clase] - orden[b.e.clase] || (a.c.nombre || "").localeCompare(b.c.nombre || "", "es"));
+  const sem = semestreActual();
   cont.innerHTML = `
     <table class="tabla-miembros tabla-vistazo">
-      <thead><tr><th>Club</th><th class="num">Miembros</th><th class="num">Pendientes</th><th>Inscripciones</th><th>Encargado</th><th>Estado</th></tr></thead>
+      <thead><tr><th>Club</th><th class="num">Miembros</th><th class="num">Pend.</th><th>Ruta del club</th><th>Última actividad</th><th>Semestre</th><th>Estado</th></tr></thead>
       <tbody>
-        ${reales.map((c) => {
-          const nM = miembrosDeClub(c).length;
-          const nP = pendientesDeClub(c).length;
-          const e = estadoDeClub(c, nM);
+        ${filas.map(({ c, nM, nP, e, hitos }) => {
+          const hechos = hitos.filter((h) => h.ok).length;
+          const ultima = ultimaActividad(c.id);
           return `
           <tr>
             <td><button class="vistazo-club" type="button" data-abrir="${esc(c.id)}" title="Abrir el panel de este club">
-              <span class="vistazo-club__mono" style="background:${colorParaCategoria(c.categoria)}" aria-hidden="true">${esc(monograma(c.nombre))}</span>
-              <span><strong>${esc(c.nombre)}</strong>${c.categoria ? `<span class="vistazo-club__cat">${esc(c.categoria)}</span>` : ""}</span>
+              <span class="vistazo-club__mono" style="background:${colorDeClub(c)}" aria-hidden="true">${esc(monograma(c.nombre))}</span>
+              <span><strong>${esc(c.nombre)}</strong><span class="vistazo-club__cat">${esc(c.encargadoNombre || c.encargadoEmail || "sin encargado")}</span></span>
             </button></td>
             <td class="num">${nM}</td>
             <td class="num">${nP || "—"}</td>
-            <td>${c.inscripcionesCerradas ? "Pausadas" : "Abiertas"}</td>
-            <td>${c.encargadoNombre ? esc(c.encargadoNombre) : (c.encargadoEmail ? esc(c.encargadoEmail) : '<span class="texto-alerta">sin asignar</span>')}</td>
+            <td><span class="ruta-mini" title="${esc(hitos.map((h) => (h.ok ? "✓ " : "· ") + h.titulo).join("\n"))}"><span class="ruta-mini__barra"><span style="width:${Math.round(hechos / hitos.length * 100)}%"></span></span><span class="ruta-mini__texto">${hechos}/${hitos.length}</span></span></td>
+            <td>${ultima ? `${esc(ultima.titulo)}<span class="vistazo-club__cat">${esc(tiempoDias(ultima.fecha))}${ultima.asistentesCount ? ` · ${esc(ultima.asistentesCount)} asistentes` : ""}</span>` : '<span class="vistazo-club__cat">—</span>'}</td>
+            <td>${c.semestreConfirmado === sem ? "✓ Confirmado" : '<span class="vistazo-club__cat">Sin confirmar</span>'}</td>
             <td><span class="semaforo semaforo--${e.clase}">${e.texto}</span>${e.motivo ? `<span class="semaforo__motivo">${esc(e.motivo)}</span>` : ""}</td>
           </tr>`;
         }).join("")}
       </tbody>
     </table>`;
   cont.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", () => abrirPanelClub(b.dataset.abrir)));
+}
+function tiempoDias(iso) {
+  const d = diasDesde(iso);
+  if (d === 0) return "hoy";
+  if (d === 1) return "ayer";
+  return `hace ${d} días`;
+}
+
+/* ============================================================
+   ACTIVIDADES — las de los últimos 6 meses (para salud, ruta y feed)
+   ============================================================ */
+let actividadesRecientes = [];
+function cargarActividades() {
+  const desde = new Date();
+  desde.setMonth(desde.getMonth() - 6);
+  const iso = `${desde.getFullYear()}-${String(desde.getMonth() + 1).padStart(2, "0")}-${String(desde.getDate()).padStart(2, "0")}`;
+  onSnapshot(query(collection(db, "actividades"), where("fecha", ">=", iso), orderBy("fecha")), (snap) => {
+    actividadesRecientes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderInicio();
+  }, (err) => console.warn("Actividades no disponibles (¿reglas de Firestore actualizadas?):", err.code || err));
+}
+
+/* ============================================================
+   RECURSOS PARA ENCARGADOS — configuracion/recursos
+   ============================================================ */
+const recursosRef = doc(db, "configuracion", "recursos");
+let recursosActuales = [];
+function cargarRecursos() {
+  onSnapshot(recursosRef, (d) => {
+    recursosActuales = d.exists() ? (d.data().items || []) : [];
+    pintarRecursos();
+  });
+}
+function pintarRecursos() {
+  const cont = $("lista-recursos");
+  if (!recursosActuales.length) {
+    cont.innerHTML = '<p class="ayuda">Todavía no hay recursos. Agrega el primero arriba.</p>';
+    return;
+  }
+  cont.innerHTML = "";
+  recursosActuales.forEach((r, i) => {
+    const item = document.createElement("div");
+    item.className = "item-admin";
+    item.innerHTML = `
+      <div><strong>${esc(r.titulo)}</strong><p style="margin-top:4px; font-size:0.85rem;"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></p></div>
+      <div class="item-admin__acciones">
+        ${i > 0 ? '<button class="btn-pdf" type="button" data-accion="subir">Subir</button>' : ""}
+        <button class="btn-borrar" type="button" data-accion="borrar">Borrar</button>
+      </div>`;
+    const subir = item.querySelector('[data-accion="subir"]');
+    if (subir) subir.addEventListener("click", () => {
+      const nuevos = [...recursosActuales];
+      [nuevos[i - 1], nuevos[i]] = [nuevos[i], nuevos[i - 1]];
+      setDoc(recursosRef, { items: nuevos }, { merge: true });
+    });
+    item.querySelector('[data-accion="borrar"]').addEventListener("click", async () => {
+      const ok = await confirmar({ titulo: `¿Quitar «${r.titulo}»?`, mensaje: "Deja de aparecer en el panel de los encargados.", aceptar: "Quitar", peligro: true });
+      if (ok) await setDoc(recursosRef, { items: recursosActuales.filter((_, j) => j !== i) }, { merge: true });
+    });
+    cont.appendChild(item);
+  });
+}
+$("form-recurso").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.currentTarget;
+  const titulo = f.titulo.value.trim();
+  const url = f.url.value.trim();
+  if (!titulo || !url) return;
+  try {
+    await setDoc(recursosRef, { items: [...recursosActuales, { titulo, url }] }, { merge: true });
+    f.reset();
+    avisar("Recurso agregado. Ya lo ven los encargados.", "ok");
+  } catch (err) {
+    console.error(err);
+    avisar("No se pudo guardar el recurso.", "error");
+  }
+});
+
+/* ============================================================
+   FOTOS MÁS LIVIANAS — se achican solas las fotos antiguas
+   Cada visita a la portada descarga todas las fotos de los clubes:
+   mientras más livianas, más visitas caben en el plan gratis de Firebase.
+   ============================================================ */
+let fotosRevisadas = false;
+async function aliviarFotosPesadas() {
+  if (fotosRevisadas || !clubesCargados) return;
+  fotosRevisadas = true;
+  let ahorro = 0;
+  let cuantas = 0;
+  for (const c of clubesActuales) {
+    if (!c.imagenUrl || c.imagenUrl.length < 110000 || !c.imagenUrl.startsWith("data:image")) continue;
+    try {
+      const nueva = await recomprimirDataUrl(c.imagenUrl, 640, 0.72);
+      if (nueva.length < c.imagenUrl.length * 0.85) {
+        await updateDoc(doc(db, "clubes", c.id), { imagenUrl: nueva });
+        ahorro += c.imagenUrl.length - nueva.length;
+        cuantas++;
+      }
+    } catch (err) {
+      console.warn("No se pudo achicar la foto de", c.nombre, err);
+    }
+  }
+  try {
+    const snap = await getDoc(aparienciaDocRef);
+    const hero = snap.exists() ? snap.data().heroImagen : "";
+    if (hero && hero.length > 450000 && hero.startsWith("data:image")) {
+      const nueva = await recomprimirDataUrl(hero, 1400, 0.72);
+      if (nueva.length < hero.length * 0.85) {
+        await setDoc(aparienciaDocRef, { heroImagen: nueva }, { merge: true });
+        ahorro += hero.length - nueva.length;
+        cuantas++;
+      }
+    }
+  } catch (err) {
+    console.warn("No se pudo revisar la foto de portada", err);
+  }
+  if (cuantas) {
+    avisar(`Se achicaron ${cuantas} ${cuantas === 1 ? "foto" : "fotos"} (${Math.round(ahorro * 0.75 / 1024)} KB menos por visita a la portada).`, "ok");
+  }
 }
 
 /* ============================================================

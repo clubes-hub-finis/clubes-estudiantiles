@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mis clubes — Clubes</title>
+<meta name="theme-color" content="#0d0f10" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icono.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icono-180.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="tema-noche.css" />
+</head>
+<body class="tema-noche pagina-simple">
+<main class="simple simple--ancha">
+  <div class="simple__barra">
+    <a class="simple__marca" href="index.html">Clubes<span>Estudiantiles</span></a>
+    <span id="barra-usuario"></span>
+  </div>
+
+  <div class="simple__tarjeta" id="pantalla-login" hidden>
+    <h1 class="simple__titulo">Mis clubes</h1>
+    <p class="simple__detalle">Entra con la cuenta de Google con la que te inscribiste para ver tus clubes, el estado de tus solicitudes y lo que viene.</p>
+    <button class="btn btn--primary btn--block" type="button" id="btn-login">Entrar con Google</button>
+    <p class="simple__mensaje" id="mensaje-login" role="status"></p>
+  </div>
+
+  <div id="pantalla-mis" hidden>
+    <p class="etiqueta-seccion">Hola<span id="hola-nombre"></span></p>
+    <h1 class="simple__titulo simple__titulo--grande">Mis clubes</h1>
+    <p class="simple__enlace-panel" id="enlace-panel" hidden></p>
+
+    <div class="mis-grid" id="mis-clubes"></div>
+
+    <h2 class="simple__subtitulo">Lo que viene en tus clubes</h2>
+    <div class="mis-agenda" id="mis-agenda"></div>
+
+    <p class="simple__nota" style="margin-top:28px">¿Quieres sumarte a otro? <a href="index.html#clubes">Mira todos los clubes</a>.</p>
+  </div>
+</main>
+
+<script type="module">
+import {
+  db, auth, googleProvider, collection, query, where, orderBy, limit, getDocs,
+  signInWithPopup, onAuthStateChanged, signOut, esEmailAdmin
+} from "./firebase-config.js";
+import { esc, hoyISO, partesFecha, colorDeClub, monograma } from "./comun.js";
+
+const $ = (id) => document.getElementById(id);
+const ESTADOS = {
+  aprobado: { texto: "Miembro", clase: "ok" },
+  pendiente: { texto: "Solicitud enviada", clase: "pendiente" },
+  rechazado: { texto: "No aceptada", clase: "apagado" },
+  baja: { texto: "Ya no participas", clase: "apagado" }
+};
+
+$("btn-login").addEventListener("click", async () => {
+  try {
+    await signInWithPopup(auth, googleProvider);
+  } catch (err) {
+    if (err && err.code === "auth/popup-closed-by-user") return;
+    console.error(err);
+    $("mensaje-login").textContent = "No se pudo entrar con Google.";
+    $("mensaje-login").className = "simple__mensaje simple__mensaje--error";
+  }
+});
+
+onAuthStateChanged(auth, async (user) => {
+  $("pantalla-login").hidden = !!user;
+  $("pantalla-mis").hidden = !user;
+  $("barra-usuario").innerHTML = user ? `<button class="btn-link" type="button" id="btn-salir">Cerrar sesión</button>` : "";
+  if (!user) return;
+  $("btn-salir").addEventListener("click", () => signOut(auth));
+  $("hola-nombre").textContent = user.displayName ? ", " + user.displayName.split(" ")[0] : "";
+  await cargar(user);
+});
+
+async function cargar(user) {
+  const email = (user.email || "").toLowerCase();
+  if (esEmailAdmin(email)) {
+    $("enlace-panel").hidden = false;
+    $("enlace-panel").innerHTML = 'Tienes acceso de administración: <a href="admin.html">ir al panel</a>.';
+  }
+  $("mis-clubes").innerHTML = '<p class="simple__nota">Cargando…</p>';
+  let solicitudes = [];
+  let clubes = [];
+  try {
+    const [sSnap, cSnap] = await Promise.all([
+      getDocs(query(collection(db, "solicitudes"), where("email", "==", email))),
+      getDocs(collection(db, "clubes"))
+    ]);
+    solicitudes = sSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    clubes = cSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (err) {
+    console.error(err);
+    $("mis-clubes").innerHTML = '<p class="simple__mensaje simple__mensaje--error">No se pudieron cargar tus clubes. Intenta de nuevo más tarde.</p>';
+    return;
+  }
+
+  const encargo = clubes.filter((c) => (c.encargadoEmail || "").toLowerCase() === email && !c.esPrueba);
+  if (encargo.length) {
+    $("enlace-panel").hidden = false;
+    $("enlace-panel").innerHTML = `Eres encargado de ${encargo.map((c) => esc(c.nombre)).join(", ")}: <a href="panel-club.html">ir a tu panel</a>.`;
+  }
+
+  // una tarjeta por club (la solicitud más reciente manda)
+  const porClub = new Map();
+  solicitudes.filter((s) => s.tipo === "inscripcion" && s.clubId).forEach((s) => {
+    const previa = porClub.get(s.clubId);
+    const ms = s.fecha && s.fecha.toMillis ? s.fecha.toMillis() : 0;
+    if (!previa || ms > previa.ms) porClub.set(s.clubId, { ...s, ms });
+  });
+  const propuestas = solicitudes.filter((s) => s.tipo !== "inscripcion");
+
+  const tarjetas = [...porClub.values()].map((s) => {
+    const c = clubes.find((x) => x.id === s.clubId) || { nombre: s.club, categoria: "" };
+    const e = ESTADOS[s.estado] || { texto: s.estado, clase: "apagado" };
+    return `
+      <a class="mis-club" href="index.html?club=${encodeURIComponent(s.clubId)}" style="--club-color:${colorDeClub(c)}">
+        <span class="mis-club__mono" aria-hidden="true">${esc(monograma(c.nombre))}</span>
+        <span class="mis-club__texto"><strong>${esc(c.nombre)}</strong>${c.categoria ? `<span>${esc(c.categoria)}</span>` : ""}</span>
+        <span class="estado-pill estado-pill--${e.clase}">${esc(e.texto)}</span>
+      </a>`;
+  });
+  propuestas.forEach((p) => {
+    tarjetas.push(`
+      <div class="mis-club mis-club--propuesta">
+        <span class="mis-club__mono" aria-hidden="true">+</span>
+        <span class="mis-club__texto"><strong>Propusiste «${esc(p.nombreClub || "un club")}»</strong><span>Propuesta de club nuevo</span></span>
+        <span class="estado-pill estado-pill--${(ESTADOS[p.estado] || {}).clase || "apagado"}">${p.estado === "aprobado" ? "Aprobada" : p.estado === "pendiente" ? "En revisión" : "No aprobada"}</span>
+      </div>`);
+  });
+  $("mis-clubes").innerHTML = tarjetas.length
+    ? tarjetas.join("")
+    : `<p class="simple__nota">Con <strong>${esc(email)}</strong> no encontramos inscripciones. Si te inscribiste con otro correo, entra con esa cuenta.</p>`;
+
+  // agenda de mis clubes (solo donde soy miembro)
+  const misIds = new Set([...porClub.values()].filter((s) => s.estado === "aprobado").map((s) => s.clubId));
+  encargo.forEach((c) => misIds.add(c.id));
+  if (!misIds.size) {
+    $("mis-agenda").innerHTML = '<p class="simple__nota">Cuando seas miembro de un club, aquí verás sus próximas actividades.</p>';
+    return;
+  }
+  try {
+    const aSnap = await getDocs(query(collection(db, "actividades"), where("fecha", ">=", hoyISO()), orderBy("fecha"), limit(40)));
+    const lista = aSnap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => misIds.has(a.clubId) && !a.esPrueba);
+    $("mis-agenda").innerHTML = lista.length
+      ? lista.map((a) => {
+          const f = partesFecha(a.fecha);
+          const c = clubes.find((x) => x.id === a.clubId) || {};
+          return `
+            <div class="evento" style="--club-color:${colorDeClub(c)}">
+              <div class="evento__fecha"><span class="evento__dia">${esc(f.dia)}</span><span class="evento__mes">${esc(f.mes)}</span></div>
+              <div class="evento__texto">
+                <span class="evento__club">${esc(a.clubNombre || "")}</span>
+                <strong>${esc(a.titulo)}</strong>
+                <span>${esc([f.diaSemana, a.horaInicio, a.lugar].filter(Boolean).join(" · "))}</span>
+              </div>
+            </div>`;
+        }).join("")
+      : '<p class="simple__nota">Tus clubes no tienen actividades publicadas por ahora.</p>';
+  } catch (err) {
+    console.error(err);
+    $("mis-agenda").innerHTML = '<p class="simple__nota">No se pudo cargar la agenda.</p>';
+  }
+}
+</script>
+</body>
+</html>

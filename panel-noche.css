@@ -741,6 +741,139 @@
 .buscador__ayuda { margin: 0; padding: 10px 18px; border-top: 1px solid var(--mesa-borde); font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-dim); }
 
 /* ============================================================
+   RUTA DEL CLUB, SEMESTRE, ACTIVIDADES Y QR
+   ============================================================ */
+.tarjeta--ruta { margin-bottom: 20px; }
+.ruta { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.ruta__hito {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--mesa-borde);
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+.ruta__hito--ok { background: var(--accent-soft); border-color: #b3e4f9; }
+.ruta__marca {
+  width: 26px; height: 26px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--mesa-fondo);
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.ruta__hito--ok .ruta__marca { background: var(--brand-cian); color: var(--brand-cian-ink); }
+.ruta__ayuda { font-size: 0.78rem; color: var(--text-dim); }
+
+/* barra de ruta en la tabla del admin */
+.ruta-mini { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+.ruta-mini__barra { flex: 1; height: 8px; border-radius: 999px; background: var(--mesa-borde); overflow: hidden; }
+.ruta-mini__barra span { display: block; height: 100%; border-radius: 999px; background: var(--brand-cian); }
+.ruta-mini__texto { font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-dim); }
+.tabla-vistazo td:nth-child(6) { white-space: nowrap; }
+
+.aviso-semestre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  background: #fff7dc;
+  border: 1px solid #f0d36b;
+}
+.aviso-semestre[hidden] { display: none; }
+.aviso-semestre p { margin: 2px 0 0; font-size: 0.88rem; color: #5c4a00; }
+
+/* próxima reserva en tarjeta clara */
+.tarjeta:not(.tarjeta--oscura) .bloque-fecha, .bloque-fecha--claro { background: var(--mesa-fondo); border: 1px solid var(--mesa-borde); }
+.tarjeta:not(.tarjeta--oscura) .reserva__detalle { color: var(--text-dim); }
+.tarjeta:not(.tarjeta--oscura) .reserva__vacia { color: var(--text-dim); }
+.tarjeta:not(.tarjeta--oscura) .tarjeta__eyebrow { color: var(--accent-ink); }
+
+/* lista de actividades */
+.lista-actividades { display: flex; flex-direction: column; gap: 10px; }
+.actividad-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: #fff;
+  border: 1px solid var(--mesa-borde);
+}
+.actividad-item--pasada { opacity: 0.85; }
+.actividad-item .bloque-fecha { flex: 0 0 56px; height: 62px; }
+.actividad-item .bloque-fecha__dia { font-size: 1.6rem; }
+.actividad-item__texto { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.actividad-item__texto span { font-size: 0.86rem; color: var(--text-dim); }
+.actividad-item__texto .actividad-item__asistencia { color: var(--accent-ink); font-weight: 600; }
+.actividad-item__acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* diálogo del QR */
+.dialogo--qr { width: min(96vw, 860px); }
+.qr { display: flex; flex-wrap: wrap; gap: 0; }
+.qr__izq {
+  flex: 1 1 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 26px;
+  background: var(--mesa-negro);
+  color: #fff;
+  text-align: center;
+}
+.qr__titulo { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.6rem; line-height: 1.15; }
+.qr__fecha { margin: 6px 0 18px; color: rgba(255, 255, 255, 0.7); font-size: 0.92rem; }
+.qr__caja { padding: 14px; border-radius: 18px; background: #fff; line-height: 0; }
+.qr__caja svg { display: block; width: 280px; height: 280px; max-width: 64vw; max-height: 64vw; }
+.qr__sin-libreria { line-height: 1.4; color: var(--text); font-size: 0.85rem; max-width: 280px; word-break: break-all; }
+.qr__ayuda { margin: 16px 0 0; font-size: 0.86rem; color: rgba(255, 255, 255, 0.7); max-width: 32ch; }
+.qr__der { flex: 1 1 300px; display: flex; flex-direction: column; padding: 26px 24px; min-height: 360px; }
+.qr__cuenta { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; margin-bottom: 12px; }
+.qr__cuenta span { font-size: 3rem; line-height: 1; color: var(--brand-negro); margin-right: 6px; }
+.qr__lista { list-style: none; margin: 0 0 16px; padding: 0; flex: 1; max-height: 340px; overflow-y: auto; }
+.qr__lista li { display: flex; flex-direction: column; padding: 8px 0; border-top: 1px solid #f0f1f2; font-size: 0.9rem; animation: aviso-entra 260ms var(--ease-out); }
+.qr__lista li span { font-size: 0.78rem; color: var(--text-dim); }
+.qr__lista .qr__vacio { color: var(--text-dim); border-top: 0; }
+.qr__botones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/* selector de color del club */
+.selector-color { margin: 0; padding: 0; border: 0; }
+.selector-color legend { padding: 0; margin-bottom: 8px; font-size: 0.84rem; font-weight: 500; color: var(--text-dim); }
+.selector-color__opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.muestra-color {
+  position: relative;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+  min-height: 40px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.muestra-color input { position: absolute; opacity: 0; pointer-events: none; }
+.muestra-color__punto { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.muestra-color--auto { padding-right: 12px; border-color: var(--mesa-borde); }
+.muestra-color__texto { font-size: 0.86rem; color: var(--text); }
+.muestra-color:has(input:checked) { border-color: var(--mesa-negro); }
+.muestra-color:has(input:focus-visible) { outline: 2px solid var(--brand-cian); outline-offset: 2px; }
+
+/* lista editable de recursos (admin) */
+.lista-recursos .item-admin a { color: var(--accent-ink); word-break: break-all; }
+
+/* ============================================================
    CELULAR Y TABLET
    ============================================================ */
 @media (max-width: 1000px) {
@@ -794,6 +927,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialogo[open], .aviso { animation: none; }
+  .dialogo[open], .aviso, .qr__lista li { animation: none; }
   .interruptor__bola, .interruptor__pista, .aviso { transition: none; }
 }

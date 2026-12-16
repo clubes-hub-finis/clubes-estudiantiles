@@ -45,7 +45,8 @@ import {
   serverTimestamp,
   query,
   where,
-  orderBy
+  orderBy,
+  limit
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import {
   getAuth,
@@ -78,6 +79,7 @@ export {
   query,
   where,
   orderBy,
+  limit,
   signInWithEmailAndPassword,
   onAuthStateChanged,
   signOut,

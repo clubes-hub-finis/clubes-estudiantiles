@@ -1,0 +1,131 @@
+rules_version = '2';
+
+// ============================================================
+// Reglas de Firestore — plataforma Clubes (UFT)
+// Cómo aplicarlas: Firebase Console → Firestore Database → Reglas →
+// borrar todo → pegar este archivo completo → Publicar.
+// Si cambias el correo de administración, cámbialo también en
+// firebase-config.js (ADMIN_EMAILS) y en el Apps Script.
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== Quién es quién =====
+    function logueado() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+    function miEmail() {
+      return request.auth.token.email.lower();
+    }
+    function esAdmin() {
+      return logueado() && miEmail() in ['ssoto@uft.cl'];
+    }
+    function esEncargadoDe(clubId) {
+      return logueado() &&
+        get(/databases/$(database)/documents/clubes/$(clubId)).data.get('encargadoEmail', '') == miEmail();
+    }
+    function soloCambia(campos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+    function clubDeActividad(actId) {
+      return get(/databases/$(database)/documents/actividades/$(actId)).data.clubId;
+    }
+
+    // ===== Clubes (públicos) =====
+    match /clubes/{clubId} {
+      allow read: if true;
+      allow create, delete: if esAdmin();
+      // el encargado solo cambia lo que su panel permite editar
+      allow update: if esAdmin() || (
+        esEncargadoDe(clubId) &&
+        soloCambia(['inscripcionesCerradas', 'descripcion', 'whatsapp', 'otroLink',
+                    'otroLinkLabel', 'imagenUrl', 'color', 'semestreConfirmado'])
+      );
+
+      match /movimientos/{movId} {
+        allow read, create, delete: if esAdmin() || esEncargadoDe(clubId);
+        allow update: if esAdmin();
+      }
+      match /comprobantes/{movId} {
+        allow read, create, delete: if esAdmin() || esEncargadoDe(clubId);
+      }
+      match /mailings/{mailId} {
+        allow read, create: if esAdmin() || esEncargadoDe(clubId);
+        allow delete: if esAdmin();
+      }
+    }
+
+    // ===== Solicitudes: inscripciones y propuestas de club =====
+    match /solicitudes/{solId} {
+      allow create: if esAdmin()
+        // desde el sitio público siempre entran como pendientes
+        || request.resource.data.get('estado', '') == 'pendiente'
+        // inscripción manual que hace el encargado de ese club
+        || (request.resource.data.get('tipo', '') == 'inscripcion' && esEncargadoDe(request.resource.data.clubId));
+      allow read: if esAdmin()
+        || (resource.data.get('tipo', '') == 'inscripcion' && esEncargadoDe(resource.data.clubId))
+        // «Mis clubes»: cada estudiante ve sus propias solicitudes
+        || (logueado() && resource.data.get('email', '') == miEmail());
+      allow update: if esAdmin() || (
+        resource.data.get('tipo', '') == 'inscripcion' &&
+        esEncargadoDe(resource.data.clubId) &&
+        soloCambia(['estado'])
+      );
+      allow delete: if esAdmin();
+    }
+
+    // ===== Espacios y sus solicitudes =====
+    match /espacios/{espId} {
+      allow read: if logueado();
+      allow write: if esAdmin();
+    }
+    match /solicitudesEspacio/{solId} {
+      allow create: if esAdmin() || (
+        esEncargadoDe(request.resource.data.clubId) &&
+        request.resource.data.estado == 'pendiente'
+      );
+      allow read: if esAdmin() || esEncargadoDe(resource.data.clubId);
+      allow update: if esAdmin() || (
+        esEncargadoDe(resource.data.clubId) &&
+        soloCambia(['estado']) &&
+        request.resource.data.estado == 'cancelada'
+      );
+      allow delete: if esAdmin();
+    }
+
+    // ===== Configuración del sitio (portada, formulario, recursos) =====
+    match /configuracion/{docId} {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
+    // ===== Actividades de los clubes (agenda pública) =====
+    match /actividades/{actId} {
+      allow read: if true;
+      allow create: if esAdmin() || esEncargadoDe(request.resource.data.clubId);
+      allow update: if esAdmin() || (
+        esEncargadoDe(resource.data.clubId) &&
+        request.resource.data.clubId == resource.data.clubId
+      );
+      allow delete: if esAdmin() || esEncargadoDe(resource.data.clubId);
+
+      // el código del QR no es público: solo lo ven quienes gestionan el club
+      match /privado/{docId} {
+        allow read, write: if esAdmin() || esEncargadoDe(clubDeActividad(actId));
+      }
+
+      // asistencia: cada estudiante se registra a sí mismo con el código vigente
+      match /asistencias/{uid} {
+        allow read: if esAdmin()
+          || esEncargadoDe(clubDeActividad(actId))
+          || (logueado() && request.auth.uid == uid);
+        allow create: if logueado()
+          && request.auth.uid == uid
+          && get(/databases/$(database)/documents/actividades/$(actId)).data.get('asistenciaAbierta', false) == true
+          && request.resource.data.codigo == get(/databases/$(database)/documents/actividades/$(actId)/privado/qr).data.codigo
+          && request.resource.data.email == miEmail();
+        allow delete: if esAdmin() || esEncargadoDe(clubDeActividad(actId));
+      }
+    }
+  }
+}

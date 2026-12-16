@@ -10,6 +10,10 @@
 <link rel="stylesheet" href="panel.css" />
 <link rel="stylesheet" href="panel-noche.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<meta name="theme-color" content="#0d0f10" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icono.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icono-180.png" />
 </head>
 <body class="panel-body panel-noche">
 
@@ -44,6 +48,7 @@
       <button class="mesa__tab" type="button" data-tab="incorporaciones">Incorporaciones <span class="mesa__cuenta" data-cuenta="incorporaciones" hidden></span></button>
       <button class="mesa__tab" type="button" data-tab="espacios">Espacios <span class="mesa__cuenta" data-cuenta="espacios" hidden></span></button>
       <button class="mesa__tab" type="button" data-tab="formulario">Formulario</button>
+      <button class="mesa__tab" type="button" data-tab="recursos">Recursos</button>
       <button class="mesa__tab" type="button" data-tab="portada">Portada</button>
       <button class="mesa__tab" type="button" data-tab="pruebas">Zona de pruebas</button>
     </nav>
@@ -101,7 +106,7 @@
         <h2>Los clubes de un vistazo</h2>
         <span class="leyenda"><span class="leyenda__punto leyenda__punto--ok"></span> Funcionando <span class="leyenda__punto leyenda__punto--atento"></span> Atento <span class="leyenda__punto leyenda__punto--alerta"></span> Revisar</span>
       </div>
-      <p class="ayuda" style="margin:0 22px 12px;">«Atento» = sin miembros o con inscripciones pausadas. «Revisar» = sin correo de encargado. Haz clic en un club para abrir su panel.</p>
+      <p class="ayuda" style="margin:0 22px 12px;">«Revisar» = sin correo de encargado o sin actividades hace más de 60 días. «Atento» = sin miembros, sin actividades todavía, inscripciones pausadas o sin confirmar el semestre. Haz clic en un club para abrir su panel.</p>
       <div class="tabla-wrap tabla-wrap--plana" id="vistazo-clubes"></div>
     </div>
   </section>
@@ -239,6 +244,18 @@
     </form>
 
     <div class="lista-campos" id="lista-campos"></div>
+  </section>
+
+  <!-- TAB RECURSOS -->
+  <section class="admin-panel" id="tab-recursos">
+    <h2>Recursos para encargados</h2>
+    <p class="ayuda">Links que todos los encargados ven en el Inicio de su panel: guías, plantillas, logos, formularios de la DAE. Lo ideal es que apunten a carpetas o archivos de Google Drive compartidos con la universidad.</p>
+    <form id="form-recurso" class="form-inline-row" style="margin: 18px 0 24px;">
+      <label>Título <input type="text" name="titulo" required maxlength="80" placeholder="Ej: Guía para fundar un club" /></label>
+      <label>Link <input type="url" name="url" required placeholder="https://drive.google.com/…" /></label>
+      <button class="btn btn--primary btn--sm" type="submit">Agregar</button>
+    </form>
+    <div class="lista-campos lista-recursos" id="lista-recursos"></div>
   </section>
 
   <!-- TAB PORTADA -->
